@@ -9,8 +9,10 @@ import { ImprovementSuggestionProps } from "@/app/types";
 import SleepingCat from "./cat";
 
 const loadMarkdown = () => import("./ui/markdownFade");
-const MarkdownFade = dynamic(loadMarkdown, { ssr: false });
-
+const PlainText = ({ content, className }: { content: string; className?: string }) => (
+  <p className={`whitespace-pre-wrap ${className}`}>{content}</p>
+);
+const MarkdownFade = dynamic(() => loadMarkdown().then((m) => m.default, () => PlainText), { ssr: false });
 
 export function ImprovementSuggestion({
   userData,

@@ -8,9 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { LoadFailed } from "@/components/dossier/primitives"
 
 const loadPlot = () => import("./HeatMapPlot")
-const HeatMapPlot = dynamic(() => loadPlot().then((m) => m.HeatMapPlot), {
+const PlotFailed = () => <div className="h-[200px]"><LoadFailed /></div>
+const HeatMapPlot = dynamic(() => loadPlot().then((m) => m.HeatMapPlot, () => PlotFailed), {
   ssr: false,
   loading: () => <div className="h-[200px]" />,
 })

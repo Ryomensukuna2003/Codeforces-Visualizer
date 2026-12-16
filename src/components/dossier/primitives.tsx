@@ -45,6 +45,16 @@ export function Label({
   );
 }
 
+/** Stands in for a chunk that failed to download: without it, the rejected import
+ *  takes the whole page down. */
+export function LoadFailed() {
+  return (
+    <div className="flex h-full items-center justify-center px-5 text-meta text-faint">
+      This part did not load. Reload the page to try again.
+    </div>
+  );
+}
+
 /* Page header ------------------------------------------------------------- */
 
 export function PageHeader({

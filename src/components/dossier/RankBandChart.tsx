@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { RANK_BANDS, TIER_STROKE, snapDomain } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
+import { LoadFailed } from "./primitives";
 
 /**
  * recharts lives behind this import, so it never blocks the page around it.
@@ -11,8 +12,8 @@ import { cn } from "@/lib/utils";
  * height before the plot arrives.
  */
 const loadPlot = () => import("./RankBandPlot");
-const CurvePlot = dynamic(() => loadPlot().then((m) => m.CurvePlot), { ssr: false });
-const DeltaPlot = dynamic(() => loadPlot().then((m) => m.DeltaPlot), { ssr: false });
+const CurvePlot = dynamic(() => loadPlot().then((m) => m.CurvePlot, () => LoadFailed), { ssr: false });
+const DeltaPlot = dynamic(() => loadPlot().then((m) => m.DeltaPlot, () => () => null), { ssr: false });
 
 // Start now, alongside the Codeforces requests, not after they land.
 if (typeof window !== "undefined") void loadPlot().catch(() => {});
