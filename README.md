@@ -69,7 +69,7 @@ visual; it explains why several things that look like bugs are not.
 
 <img src="https://skillicons.dev/icons?i=next,typescript,tailwind,postgres,prisma,vercel&theme=dark" alt="Next.js, TypeScript, Tailwind, PostgreSQL, Prisma, Vercel" />
 
-- **Next.js 14** (App Router) with **TypeScript**
+- **Next.js 16** (App Router) with **TypeScript**
 - **Tailwind** with a custom token layer; a few **shadcn/ui** primitives
 - **Recharts** for the rating and tempo charts
 - **Zustand** for client state, with a read-through Cache API layer over the
