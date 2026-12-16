@@ -12,6 +12,9 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo";
 
 const siteUrl = SITE_URL;
 
+/** Mirrors how contextProvider.tsx finds the handle: `?handle=`, then storage. */
+const HANDLE_SCRIPT = `try{var h=new URLSearchParams(location.search).get("handle");if(!h||!h.trim())h=JSON.parse(localStorage.getItem("cfstats.handle")||"{}").state?.username;if(h&&h.trim())document.documentElement.dataset.handle=""}catch(e){}`;
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   applicationName: SITE_NAME,
@@ -69,6 +72,10 @@ export default function RootLayout({
       className={`${displayFont.variable} ${textFont.variable} font-sans h-full w-full min-w-0`}
       suppressHydrationWarning={true}
     >
+      <head>
+        <link rel="preconnect" href="https://codeforces.com" crossOrigin="anonymous" />
+        <script dangerouslySetInnerHTML={{ __html: HANDLE_SCRIPT }} />
+      </head>
       <body className="h-full w-full min-w-0 overflow-x-hidden" suppressHydrationWarning={true}>
         <script
           type="application/ld+json"

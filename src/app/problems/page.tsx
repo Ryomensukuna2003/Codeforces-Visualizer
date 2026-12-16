@@ -65,10 +65,7 @@ export default function ProblemsPage() {
   const [page, setPage] = useState(1);
   const [tagsSeeded, setTagsSeeded] = useState(false);
 
-  const { username, Attempted } = useUsernameStore() as {
-    username: string;
-    Attempted: string[];
-  };
+  const { Attempted } = useUsernameStore() as { Attempted: string[] };
   const { allSubmissionsData } = useStore() as any;
   // Bumped by the retry button. `load` lives inside the effect, so re-running the
   // effect is the only way to call it again.
@@ -112,7 +109,7 @@ export default function ProblemsPage() {
     return () => {
       cancelled = true;
     };
-  }, [username, reloadKey]);
+  }, [reloadKey]);
 
   // Prefer the store's own submission history so this page stands alone; fall
   // back to `Attempted` if only that is populated.

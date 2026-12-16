@@ -1,26 +1,21 @@
 "use client";
 
 import * as React from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  Cell,
-  ReferenceArea,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import dynamic from "next/dynamic";
 import { RANK_BANDS, TIER_STROKE, snapDomain } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 
-const FG = "hsl(var(--foreground))";
-const RIVAL = "hsl(var(--muted-foreground))";
-/** #3f3f3f on black — the boundary hairline between bands. */
-const BOUNDARY_OPACITY = 0.25;
+/**
+ * recharts lives behind this import, so it never blocks the page around it.
+ * Everything that sets a size stays in this file: the box is already the right
+ * height before the plot arrives.
+ */
+const loadPlot = () => import("./RankBandPlot");
+const CurvePlot = dynamic(() => loadPlot().then((m) => m.CurvePlot), { ssr: false });
+const DeltaPlot = dynamic(() => loadPlot().then((m) => m.DeltaPlot), { ssr: false });
+
+// Start now, alongside the Codeforces requests, not after they land.
+if (typeof window !== "undefined") void loadPlot().catch(() => {});
 
 export type Series = {
   key: string;
@@ -28,21 +23,6 @@ export type Series = {
   /** The rival curve on /compare: muted, 2px, dasharray 7 5. */
   dashed?: boolean;
 };
-
-function DossierTooltip({ active, payload, label }: any) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="border border-rule bg-card px-3 py-2 text-meta">
-      <div className="mb-1 text-faint">{label}</div>
-      {payload.map((p: any) => (
-        <div key={p.dataKey} className="flex items-baseline gap-3 tabular-nums">
-          <span className="text-faint">{p.name}</span>
-          <span className="text-foreground">{p.value}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * Rating curve on rank bands — the shared chart object behind `/`,
@@ -96,55 +76,7 @@ export function RankBandChart({
       className={cn("relative", height === undefined && "h-full", className)}
       style={height === undefined ? undefined : { height }}
     >
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-          <XAxis dataKey={xKey} hide />
-          <YAxis domain={domain} hide />
-
-          {visibleBands.map((b) => (
-            <ReferenceArea
-              key={`band-${b.name}`}
-              y1={Math.max(b.lo, domain[0])}
-              y2={Math.min(b.hi, domain[1])}
-              fill={FG}
-              fillOpacity={b.opacity}
-              ifOverflow="hidden"
-              isFront={false}
-            />
-          ))}
-          {visibleBands
-            .filter((b) => b.hi < domain[1])
-            .map((b) => (
-              <ReferenceLine
-                key={`line-${b.name}`}
-                y={b.hi}
-                stroke={FG}
-                strokeOpacity={BOUNDARY_OPACITY}
-                strokeWidth={1}
-              />
-            ))}
-
-          {series.map((s) => (
-            <Area
-              key={s.key}
-              dataKey={s.key}
-              name={s.label}
-              type="linear"
-              stroke={s.dashed ? RIVAL : FG}
-              strokeWidth={2}
-              strokeDasharray={s.dashed ? "7 5" : undefined}
-              fill={FG}
-              fillOpacity={s.dashed ? 0 : 0.07}
-              dot={false}
-              activeDot={{ r: 3, fill: s.dashed ? RIVAL : FG, stroke: "none" }}
-              connectNulls
-              isAnimationActive={false}
-            />
-          ))}
-
-          <Tooltip content={<DossierTooltip />} cursor={{ stroke: FG, strokeOpacity: 0.2 }} />
-        </AreaChart>
-      </ResponsiveContainer>
+      <CurvePlot data={data} series={series} xKey={xKey} domain={domain} bands={visibleBands} />
 
       {/* Each band names itself, inside itself. The old overlay stacked all the
           names in one horizontal row at the top, which reads as an x-axis legend
@@ -203,29 +135,7 @@ export function DeltaRow({
 
   return (
     <div className="border-t border-hair" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
-          {/* Not quite the same x-scale as the chart above: recharts gives an
-              AreaChart a point scale and a BarChart a band scale, so bar i sits
-              half a band — width / 2n — right of point i. At the 100+ contests
-              this row is built for that is ~4px; forcing `scale="point"` here
-              makes recharts emit no bar geometry at all, and forcing the band
-              scale onto the curve insets it by a third of the width for a
-              handful of contests. Left as is, deliberately. */}
-          <XAxis dataKey={xKey} hide />
-          <YAxis domain={[-peak, peak]} hide />
-          <ReferenceLine y={0} stroke={FG} strokeOpacity={BOUNDARY_OPACITY} />
-          <Bar dataKey={dataKey} isAnimationActive={false}>
-            {data.map((d, i) => (
-              <Cell
-                key={i}
-                fill={Number(d[dataKey]) >= 0 ? FG : "#ef4444"}
-              />
-            ))}
-          </Bar>
-          <Tooltip content={<DossierTooltip />} cursor={{ fill: FG, fillOpacity: 0.06 }} />
-        </BarChart>
-      </ResponsiveContainer>
+      <DeltaPlot data={data} dataKey={dataKey} xKey={xKey} peak={peak} />
     </div>
   );
 }

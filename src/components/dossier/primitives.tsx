@@ -90,7 +90,7 @@ export function PageHeader({
         ) : null}
       </div>
       {intro && !username ? (
-        <p className="mt-5 max-w-[68ch] text-body text-muted-foreground">{intro}</p>
+        <p className="handle-hidden mt-5 max-w-[68ch] text-body text-muted-foreground">{intro}</p>
       ) : null}
       {children}
     </div>

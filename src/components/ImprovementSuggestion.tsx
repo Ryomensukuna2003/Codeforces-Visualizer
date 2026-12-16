@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider"; // Zustand store
 import { countMetric } from "@/components/Providers/fetchAPI";
-import MarkdownFade from "./ui/markdownFade";
 import { ImprovementSuggestionProps } from "@/app/types";
 import SleepingCat from "./cat";
+
+const loadMarkdown = () => import("./ui/markdownFade");
+const MarkdownFade = dynamic(loadMarkdown, { ssr: false });
 
 
 export function ImprovementSuggestion({
@@ -33,6 +36,7 @@ export function ImprovementSuggestion({
     }
 
     setIsLoading(true);
+    void loadMarkdown().catch(() => {});
     // Counted here rather than on success, because this is the question the
     // counter exists to answer: does anyone press the button. A success-only
     // count cannot distinguish "nobody wants this" from "it never works".

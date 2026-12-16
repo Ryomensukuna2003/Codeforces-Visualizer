@@ -1,12 +1,6 @@
 "use client"
 import * as React from "react"
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
-import {
-  ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart"
+import dynamic from "next/dynamic"
 import {
   Select,
   SelectContent,
@@ -15,12 +9,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-const chartConfig = {
-  submissions: {
-    label: "Submissions",
-    color: "hsl(var(--foreground))",
-  }
-} satisfies ChartConfig
+const loadPlot = () => import("./HeatMapPlot")
+const HeatMapPlot = dynamic(() => loadPlot().then((m) => m.HeatMapPlot), {
+  ssr: false,
+  loading: () => <div className="h-[200px]" />,
+})
+
+// Start now, alongside the Codeforces requests, not after they land.
+if (typeof window !== "undefined") void loadPlot().catch(() => {})
 
 interface HeatMapGraphProps {
   data: { date: string; desktop: number }[];
@@ -28,16 +24,6 @@ interface HeatMapGraphProps {
 
 export function HeatMapGraph({ data }: HeatMapGraphProps) {
   const [timeRange, setTimeRange] = React.useState("ALL")
-  // Measured in an effect, not during render: reading window while rendering
-  // breaks SSR and desyncs hydration. NavBar already does it this way.
-  const [isWideScreen, setIsWideScreen] = React.useState(false)
-
-  React.useEffect(() => {
-    const onResize = () => setIsWideScreen(window.innerWidth > 768)
-    onResize()
-    window.addEventListener("resize", onResize)
-    return () => window.removeEventListener("resize", onResize)
-  }, [])
 
   const filteredData = React.useMemo(() => {
     const referenceDate = new Date()
@@ -110,51 +96,7 @@ export function HeatMapGraph({ data }: HeatMapGraphProps) {
         </Select>
       </div>
 
-      <ChartContainer
-        config={chartConfig}
-        className="aspect-auto h-[200px] w-full px-5 pt-3"
-      >
-        <LineChart accessibilityLayer data={filteredData} margin={{ left: 0, right: 0 }}>
-          <CartesianGrid vertical={false} stroke="hsl(var(--hair))" />
-          <XAxis
-            dataKey="date"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={32}
-            tick={{ fontSize: 11, fill: "hsl(var(--faint))" }}
-            tickFormatter={(value) => {
-              const date = new Date(value)
-              return date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-            }}
-          />
-          {isWideScreen && (
-            <YAxis dataKey="desktop" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "hsl(var(--faint))" }} width={30} />
-          )}
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                className="w-[150px] rounded-none"
-                nameKey="submissions"
-                labelFormatter={(value) =>
-                  new Date(value).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })
-                }
-              />
-            }
-          />
-          <Line
-            dataKey="desktop"
-            type="monotone"
-            stroke={chartConfig.submissions.color}
-            strokeWidth={1}
-            dot={false}
-          />
-        </LineChart>
-      </ChartContainer>
+      <HeatMapPlot data={filteredData} />
     </div>
   )
 }

@@ -312,7 +312,8 @@ src/
       Shell.tsx              sidebar + main, wraps every route
       Sidebar.tsx            196px nav
       primitives.tsx         shared chrome — the leverage point
-      RankBandChart.tsx      rank-banded rating curve + delta row (recharts)
+      RankBandChart.tsx      rank-banded rating curve + delta row: size, bands, labels
+      RankBandPlot.tsx       the recharts half of it, loaded on demand
       StandParameters.tsx    segmented skill meters
     codeforces-visualizer.tsx  the overview
   lib/

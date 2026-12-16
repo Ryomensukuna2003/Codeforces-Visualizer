@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { useStore } from "@/components/Providers/fetchAPI";
 import {
@@ -55,13 +54,12 @@ export default function AnalysisPage() {
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
-  const [contestSubmissions, setContestSubmissions] = useState<ContestSubmission[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   // A control shaped like a menu owes the two ways out of one. Escape returns
-  // focus to the trigger: AnimatePresence unmounts the popup, so without this
+  // focus to the trigger: closing unmounts the popup, so without this
   // focus lands on a removed node and Tab restarts from the top of the document.
   useEffect(() => {
     if (!dropdownOpen) return;
@@ -104,14 +102,14 @@ export default function AnalysisPage() {
     setSelectedContest((current) => asked ?? current ?? sorted[0] ?? null);
   }, [allRating]);
 
-  useEffect(() => {
-    if (!selectedContest || !allSubmissionsData?.result) return;
-    setContestSubmissions(
-      allSubmissionsData.result.filter(
-        (s: ContestSubmission) =>
-          s.contestId === selectedContest.contestId &&
-          s.author?.participantType === "CONTESTANT"
-      )
+  // Derived, not set from an effect: the extra render painted the "no
+  // submissions" notice first, then pushed everything below it down.
+  const contestSubmissions = useMemo<ContestSubmission[]>(() => {
+    if (!selectedContest || !allSubmissionsData?.result) return [];
+    return allSubmissionsData.result.filter(
+      (s: ContestSubmission) =>
+        s.contestId === selectedContest.contestId &&
+        s.author?.participantType === "CONTESTANT"
     );
   }, [selectedContest, allSubmissionsData]);
 
@@ -287,56 +285,51 @@ export default function AnalysisPage() {
           </span>
         </button>
 
-        <AnimatePresence>
-          {dropdownOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              id="contest-picker"
-              className="absolute inset-x-0 z-50 max-h-[60vh] overflow-y-auto border-b border-rule bg-card"
-            >
-              {contests.length === 0 && (
-                <div className="px-5 py-3.5 text-meta text-muted-foreground">
-                  No rated contests found. Set a handle in the sidebar.
-                </div>
-              )}
-              {contests.map((c) => {
-                const delta = c.newRating - c.oldRating;
-                return (
-                  <button
-                    key={c.contestId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedContest(c);
-                      setDropdownOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-4 border-b border-hair px-5 py-3 text-left transition-colors last:border-0 hover:bg-rowhover"
+        {dropdownOpen && (
+          <div
+            id="contest-picker"
+            className="absolute inset-x-0 z-50 max-h-[60vh] overflow-y-auto border-b border-rule bg-card duration-200 animate-in fade-in slide-in-from-top-1"
+          >
+            {contests.length === 0 && (
+              <div className="px-5 py-3.5 text-meta text-muted-foreground">
+                No rated contests found. Set a handle in the sidebar.
+              </div>
+            )}
+            {contests.map((c) => {
+              const delta = c.newRating - c.oldRating;
+              return (
+                <button
+                  key={c.contestId}
+                  type="button"
+                  onClick={() => {
+                    setSelectedContest(c);
+                    setDropdownOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-4 border-b border-hair px-5 py-3 text-left transition-colors last:border-0 hover:bg-rowhover"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-body text-foreground">
+                      {c.contestName}
+                    </span>
+                    <span className="text-label text-faint">
+                      {longDate(c.ratingUpdateTimeSeconds)}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 border px-2 py-0.5 text-label tabular-nums",
+                      delta >= 0
+                        ? "border-rule text-foreground"
+                        : "border-red-500 text-red-500"
+                    )}
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate text-body text-foreground">
-                        {c.contestName}
-                      </span>
-                      <span className="text-label text-faint">
-                        {longDate(c.ratingUpdateTimeSeconds)}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 border px-2 py-0.5 text-label tabular-nums",
-                        delta >= 0
-                          ? "border-rule text-foreground"
-                          : "border-red-500 text-red-500"
-                      )}
-                    >
-                      {signed(delta)}
-                    </span>
-                  </button>
-                );
-              })}
-            </motion.div>
-          )}
-        </AnimatePresence>
+                    {signed(delta)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {!selectedContest ? (

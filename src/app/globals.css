@@ -193,6 +193,13 @@
     box-shadow: none;
   }
 
+  /* Set by HANDLE_SCRIPT in layout.tsx before first paint. The server never knows
+     the handle, so it always renders the intro; without this the intro paints,
+     then hydration removes it and the whole page jumps up. */
+  html[data-handle] .handle-hidden {
+    display: none;
+  }
+
   /* No native spinners — the stepper chrome fights the square grid, and the
      rating fields are stepped with the keyboard or typed directly. */
   input[type="number"]::-webkit-outer-spin-button,

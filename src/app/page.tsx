@@ -1,8 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { Landing } from "@/components/dossier/Landing";
-import { CodeforcesVisualizerComponent } from "../components/codeforces-visualizer";
+import Skeleton_Fragment from "@/components/skeleton-components";
+import { CompetitiveProgrammingQuotes } from "@/components/CP-Quotes";
+
+const CodeforcesVisualizerComponent = dynamic(
+  () => import("../components/codeforces-visualizer").then((m) => m.CodeforcesVisualizerComponent),
+  { loading: () => <Skeleton_Fragment verdict={<CompetitiveProgrammingQuotes />} /> }
+);
 
 /**
  * `/` is two states of one route, not two routes: the cover sheet until there is

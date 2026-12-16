@@ -1,33 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import ReactMarkdown from 'react-markdown';
-import { motion, AnimatePresence } from 'framer-motion';
+import ReactMarkdown from "react-markdown";
+import { cn } from "@/lib/utils";
 
 interface MarkdownFadeProps {
   content: string;
   className?: string;
 }
 
-export const MarkdownFade: React.FC<MarkdownFadeProps> = ({ content, className = '' }) => {
-  const [key, setKey] = useState(0);
-
-  useEffect(() => {
-    setKey(prevKey => prevKey + 1);
-  }, [content]);
-
+export function MarkdownFade({ content, className }: MarkdownFadeProps) {
   return (
-    <AnimatePresence mode="wait">
-      <motion.div
-        key={key}
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 20 }}
-        transition={{ duration: 0.5 }}
-        className={className}
-      >
-        <ReactMarkdown>{content}</ReactMarkdown>
-      </motion.div>
-    </AnimatePresence>
+    <div
+      key={content}
+      className={cn("animate-in fade-in slide-in-from-top-5 duration-500", className)}
+    >
+      <ReactMarkdown>{content}</ReactMarkdown>
+    </div>
   );
-};
+}
 
 export default MarkdownFade;
