@@ -8,7 +8,6 @@ import { ImageResponse } from "next/og";
  * be supplied — and the fetch is wrapped, because a share card that 500s is
  * worse than one in the wrong font.
  */
-export const runtime = "edge";
 export const alt =
   "CF Stats — a Codeforces visualizer: rating graph, submission stats and problem ladder";
 export const size = { width: 1200, height: 630 };
