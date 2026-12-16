@@ -75,16 +75,21 @@ const quotes = [
 
 
 
+/** Kept between mounts: the overview's chunk fallback and its own skeleton both
+ *  show the quote, and a second pick would swap the text mid-load. */
+let picked: string | null = null
+
 /**
  * Shown in the verdict slot while the dossier is being assembled — set in the
  * page's own type, not a floating card. The first render is deterministic so
  * the server and the client agree; the effect swaps in a random one after.
  */
 export function CompetitiveProgrammingQuotes() {
-  const [quote, setQuote] = useState(quotes[0].quote)
+  const [quote, setQuote] = useState(picked ?? quotes[0].quote)
 
   useEffect(() => {
-    setQuote(quotes[Math.floor(Math.random() * quotes.length)].quote)
+    picked ??= quotes[Math.floor(Math.random() * quotes.length)].quote
+    setQuote(picked)
   }, [])
 
   return (
