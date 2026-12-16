@@ -3,11 +3,12 @@
 import dynamic from "next/dynamic";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { Landing } from "@/components/dossier/Landing";
+import { LoadFailed } from "@/components/dossier/primitives";
 import Skeleton_Fragment from "@/components/skeleton-components";
 import { CompetitiveProgrammingQuotes } from "@/components/CP-Quotes";
 
 const CodeforcesVisualizerComponent = dynamic(
-  () => import("../components/codeforces-visualizer").then((m) => m.CodeforcesVisualizerComponent),
+  () => import("../components/codeforces-visualizer").then((m) => m.CodeforcesVisualizerComponent, () => LoadFailed),
   { loading: () => <Skeleton_Fragment verdict={<CompetitiveProgrammingQuotes />} /> }
 );
 

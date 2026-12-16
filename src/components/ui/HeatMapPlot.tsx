@@ -16,13 +16,10 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export function HeatMapPlot({ data }: { data: { date: string; desktop: number }[] }) {
-  // Measured in an effect, not during render: reading window while rendering
-  // breaks SSR and desyncs hydration. NavBar already does it this way.
-  const [isWideScreen, setIsWideScreen] = React.useState(false)
+  const [isWideScreen, setIsWideScreen] = React.useState(() => window.innerWidth > 768)
 
   React.useEffect(() => {
     const onResize = () => setIsWideScreen(window.innerWidth > 768)
-    onResize()
     window.addEventListener("resize", onResize)
     return () => window.removeEventListener("resize", onResize)
   }, [])
