@@ -118,7 +118,6 @@ AI suggestion returns an honest failure message.
 | `DATABASE_URL` | Everything Postgres-backed. The **pooled** Neon endpoint. |
 | `DIRECT_URL` | `prisma migrate` only. The **same** endpoint without `-pooler`. |
 | `GEMINI_API_KEY` | The "what to work on next" suggestion |
-| `NEXT_PUBLIC_CLIST_API_KEY` | The unused clist.by proxy route |
 | `NEXT_PUBLIC_SITE_URL` | Canonical URLs and share cards |
 
 > `DATABASE_URL` and `DIRECT_URL` must point at the **same database**. Neon gives

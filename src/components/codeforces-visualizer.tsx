@@ -1,11 +1,10 @@
 "use client";
 
-import axios from "axios";
 import * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { useStore } from "./Providers/fetchAPI";
+import { postQuietly, useStore } from "./Providers/fetchAPI";
 import Skeleton_Fragment from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
@@ -271,32 +270,30 @@ export function CodeforcesVisualizerComponent() {
     snapshotSent.current = userInfo.handle;
 
     const byMetric = Object.fromEntries(stand.map((r) => [r.metric, r.value]));
-    axios
-      .post("/api/snapshot", {
-        handle: userInfo.handle,
-        rating: userInfo.rating ?? null,
-        maxRating: userInfo.maxRating ?? null,
-        rank: userInfo.rank ?? null,
-        maxRank: userInfo.maxRank ?? null,
-        solved: total_Solved,
-        submissions: questions,
-        acRate: summary.acRate,
-        avgSolvedRating: averageAcceptedProblemRating,
-        contests: contestsParticipated,
-        bestRank,
-        worstRank,
-        avgRatingChange: averageRatingChange,
-        bestRatingChange,
-        worstRatingChange,
-        accuracy: byMetric.Accuracy,
-        range: byMetric.Range,
-        power: byMetric.Power,
-        speed: byMetric.Speed,
-        durability: byMetric.Durability,
-        potential: byMetric.Potential ?? null,
-        tagCounts: Object.fromEntries(TagStatistics.map((t) => [t.tag, t.count])),
-      })
-      .catch(() => {});
+    postQuietly("/api/snapshot", {
+      handle: userInfo.handle,
+      rating: userInfo.rating ?? null,
+      maxRating: userInfo.maxRating ?? null,
+      rank: userInfo.rank ?? null,
+      maxRank: userInfo.maxRank ?? null,
+      solved: total_Solved,
+      submissions: questions,
+      acRate: summary.acRate,
+      avgSolvedRating: averageAcceptedProblemRating,
+      contests: contestsParticipated,
+      bestRank,
+      worstRank,
+      avgRatingChange: averageRatingChange,
+      bestRatingChange,
+      worstRatingChange,
+      accuracy: byMetric.Accuracy,
+      range: byMetric.Range,
+      power: byMetric.Power,
+      speed: byMetric.Speed,
+      durability: byMetric.Durability,
+      potential: byMetric.Potential ?? null,
+      tagCounts: Object.fromEntries(TagStatistics.map((t) => [t.tag, t.count])),
+    });
   }, [
     isloading,
     unratedUser,

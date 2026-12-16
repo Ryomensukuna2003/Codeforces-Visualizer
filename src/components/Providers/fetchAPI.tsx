@@ -1,15 +1,22 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import axios from "axios";
 import { TTL, cachedGet, clearApiCache, getJson } from "@/lib/api-cache";
 
 /**
- * Bump an aggregate product counter. Fire-and-forget: analytics must never be
- * able to fail a page load, so this swallows everything.
+ * Fire-and-forget: analytics must never be able to fail a page load, so this
+ * swallows everything. `keepalive` lets it finish if the page is closing.
  */
-export const countMetric = (name: string) => {
-  void axios.post("/api/metric", { name }).catch(() => {});
+export const postQuietly = (url: string, body: unknown) => {
+  void fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    keepalive: true,
+  }).catch(() => {});
 };
+
+/** Bump an aggregate product counter. */
+export const countMetric = (name: string) => postQuietly("/api/metric", { name });
 
 export const useStore = create(
   devtools((set) => ({
