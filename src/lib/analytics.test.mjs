@@ -51,6 +51,7 @@ assert.equal(validateSnapshot(null).ok, false);
 
 // Counter names are a closed set, so the table cannot grow a tail of typos.
 assert.equal(isMetricName("coach:failed"), true);
+assert.equal(isMetricName("coach:quota"), true);
 assert.equal(isMetricName("anything:else"), false);
 
 // The upsert key is a date with no time, or every reload writes a new row.
