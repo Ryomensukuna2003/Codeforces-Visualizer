@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import { TTL, cachedGet, clearApiCache, getJson } from "@/lib/api-cache";
+import { TTL, cachedGet, clearApiCache, getJson, type CachedResult } from "@/lib/api-cache";
 
 /**
  * Fire-and-forget: analytics must never be able to fail a page load, so this
@@ -18,6 +18,16 @@ export const postQuietly = (url: string, body: unknown) => {
 /** Bump an aggregate product counter. */
 export const countMetric = (name: string) => postQuietly("/api/metric", { name });
 
+/** Bumped by every fetchData call, so a slow answer to an older call is dropped. */
+let latestRun = 0;
+let loadedHandle: string | null = null;
+
+/** The oldest cache stamp, or null when any part came from the network. */
+const asOf = (parts: CachedResult<unknown>[]): number | null => {
+  const stamps = parts.map((p) => p.cachedAt).filter((t): t is number => typeof t === "number");
+  return stamps.length === parts.length ? Math.min(...stamps) : null;
+};
+
 export const useStore = create(
   devtools((set) => ({
     userInfoData: null,
@@ -34,56 +44,77 @@ export const useStore = create(
      * Wired to the masthead's "updated N min ago" control.
      */
     fetchData: async (username: string, force = false) => {
-      set({ isLoading: true });
+      const run = ++latestRun;
+      const current = () => run === latestRun;
+      const switching = loadedHandle !== username;
+      loadedHandle = username;
+      // A different handle must not show the previous one's numbers while its
+      // own data arrives piece by piece.
+      set({
+        isLoading: true,
+        ...(switching && {
+          userInfoData: null,
+          allSubmissionsData: null,
+          allRating: null,
+          fetchedAt: null,
+          fromCache: false,
+        }),
+      });
       try {
         if (force) await clearApiCache();
 
-        // No clist.by call here: it was a blocking third-party request on every
-        // page load feeding a component that no longer exists. Upcoming contests
-        // come from the Codeforces contest list fetched on the line below.
-        const [userInfo, submissions, rating, contests, recentBlogs] = await Promise.all([
-          cachedGet(
-            `https://codeforces.com/api/user.info?handles=${username}`,
-            TTL.profile,
-            force
-          ),
-          cachedGet(
-            `https://codeforces.com/api/user.status?handle=${username}&from=1`,
-            TTL.profile,
-            force
-          ),
-          cachedGet(
-            `https://codeforces.com/api/user.rating?handle=${username}`,
-            TTL.profile,
-            force
-          ),
-          cachedGet(
-            "https://codeforces.com/api/contest.list?gym=false",
-            TTL.contests,
-            force
-          ),
-          getJson(
-            "https://codeforces.com/api/recentActions?maxCount=100",
-            TTL.feed,
-            force
-          ).catch(() => null),
+        const userInfo = cachedGet(
+          `https://codeforces.com/api/user.info?handles=${username}`,
+          TTL.profile,
+          force
+        );
+        const rating = cachedGet(
+          `https://codeforces.com/api/user.rating?handle=${username}`,
+          TTL.profile,
+          force
+        );
+        const submissions = cachedGet(
+          `https://codeforces.com/api/user.status?handle=${username}&from=1`,
+          TTL.profile,
+          force
+        );
+        const contests = cachedGet(
+          "https://codeforces.com/api/contest.list?gym=false",
+          TTL.contests,
+          force
+        );
+        getJson("https://codeforces.com/api/recentActions?maxCount=100", TTL.feed, force).then(
+          (recentBlogs) => current() && set({ recentBlogs }),
+          () => current() && set({ recentBlogs: null })
+        );
+
+        // Each answer is stored as it lands, so a page can draw the profile and
+        // rating history without waiting for the multi-megabyte submission list.
+        const header = Promise.all([userInfo, rating]).then(([info, history]) => {
+          if (!current()) return;
+          set({
+            userInfoData: info.data,
+            allRating: history.data,
+            fetchedAt: asOf([info, history]) ?? Date.now(),
+          });
+        });
+        submissions.then((s) => current() && set({ allSubmissionsData: s.data }), () => {});
+        contests.then((c) => current() && set({ contestData: c.data }), () => {});
+
+        const [info, subs, history] = await Promise.all([
+          userInfo,
+          submissions,
+          rating,
+          contests,
+          header,
         ]);
+        if (!current()) return;
 
-        // The profile calls share a TTL, so the oldest of them is the honest
-        // "as of" timestamp for what is on screen.
-        const stamps = [userInfo, submissions, rating]
-          .map((r) => r.cachedAt)
-          .filter((t): t is number => typeof t === "number");
-
+        const stamp = asOf([info, subs, history]);
         set({
-          userInfoData: userInfo.data,
-          allSubmissionsData: submissions.data,
-          allRating: rating.data,
-          contestData: contests.data,
-          recentBlogs,
           // Drives the dossier masthead's "updated N min ago" eyebrow.
-          fetchedAt: stamps.length === 3 ? Math.min(...stamps) : Date.now(),
-          fromCache: stamps.length === 3,
+          fetchedAt: stamp ?? Date.now(),
+          fromCache: stamp !== null,
           isLoading: false,
         });
         // The denominator for `fetch:invalid-handle` and `fetch:unreachable`.
@@ -92,6 +123,7 @@ export const useStore = create(
         // there was no way to tell which.
         countMetric("overview:loaded");
       } catch (error) {
+        if (!current()) return;
         console.error("Failed to fetch data:", error);
         // Codeforces answers a bad handle with 400 and a `comment` naming it.
         // Anything else — offline, DNS, a Codeforces outage, a 5xx — is not the
