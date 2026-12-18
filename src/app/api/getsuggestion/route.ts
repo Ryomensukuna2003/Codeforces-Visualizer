@@ -6,6 +6,7 @@ export const maxDuration = 60;
 const DEADLINE_MS = 50_000;
 const PER_MODEL_MS = 20_000;
 const MIN_ATTEMPT_MS = 3_000;
+const MIN_COMPLETE_CHARS = 600;
 
 type CoachError = "busy" | "quota" | "timeout" | "failed";
 
@@ -23,40 +24,38 @@ function fail(error: CoachError) {
 const API_KEY = process.env.GEMINI_API_KEY;
 
 /**
- * Tried in order, first success wins.
+ * Tried in order, first success wins. Fast models first, since a lite model
+ * answers in about 5 s; each model also has its own daily free quota.
  *
- * `gemini-flash-latest` used to be the only entry, and it is a rolling alias
- * onto whatever the newest flash preview is — which is exactly the model that
- * gets overloaded. It was returning 503 UNAVAILABLE ("high demand") on every
- * call, so the coach button had been failing in production. Pinned versions
- * first, the alias last as a backstop for when the pins are eventually retired.
+ * `gemini-flash-latest` is a rolling alias onto whatever the newest flash
+ * preview is, which is the model that gets overloaded, so it stays last as a
+ * backstop for when the pins are retired.
+ *
+ * `thinking` is per-model because each family accepts a different setting:
+ * the lite models reject `thinkingBudget: 0` with a 400 and want
+ * `thinkingLevel: "minimal"`, while `gemini-3.5-flash` takes a zero budget.
+ * Models with no thinking setting spend part of `maxOutputTokens` on thinking
+ * (about 1100 tokens measured), so they keep a larger cap.
  */
-/**
- * `noThinking` is per-model on purpose: not every model accepts a zero thinking
- * budget. `gemini-3.6-flash` rejects `thinkingBudget: 0` with a 400, so sending
- * it there would turn a healthy fallback into a hard failure.
- */
-const MODELS = [
-  { name: "gemini-3.5-flash", noThinking: true },
-  { name: "gemini-3.6-flash", noThinking: false },
-  { name: "gemini-flash-latest", noThinking: false },
-] as const;
+const MODELS: readonly {
+  name: string;
+  thinking?: Record<string, unknown>;
+  maxOutputTokens: number;
+  timeoutMs: number;
+}[] = [
+  { name: "gemini-3.5-flash-lite", thinking: { thinkingLevel: "minimal" }, maxOutputTokens: 1024, timeoutMs: 15_000 },
+  { name: "gemini-3.1-flash-lite", thinking: { thinkingLevel: "minimal" }, maxOutputTokens: 1024, timeoutMs: 15_000 },
+  { name: "gemini-3.5-flash", thinking: { thinkingBudget: 0 }, maxOutputTokens: 1024, timeoutMs: PER_MODEL_MS },
+  { name: "gemini-flash-latest", maxOutputTokens: 2048, timeoutMs: PER_MODEL_MS },
+];
 
-/**
- * Thinking off where the model allows it: it is faster and none of the output
- * budget goes to deliberation. Models that cannot turn thinking off spend part
- * of `maxOutputTokens` on it (about 1100 tokens measured), so they keep a
- * larger cap or the answer would be cut short.
- */
-function configFor(noThinking: boolean): GenerationConfig {
-  if (!noThinking) return { temperature: 0.9, maxOutputTokens: 2048 };
-  const base = { temperature: 0.9, maxOutputTokens: 800 };
-  // `thinkingConfig` postdates @google/generative-ai@0.21 (which Google has
-  // since superseded with @google/genai), so it is absent from the SDK's types.
-  // The SDK forwards `generationConfig` to the request body verbatim — verified
-  // by intercepting the outgoing request — so the key still reaches the API.
-  // The cast is about stale type definitions, not an unsupported field.
-  return { ...base, thinkingConfig: { thinkingBudget: 0 } } as unknown as GenerationConfig;
+function configFor(m: (typeof MODELS)[number]): GenerationConfig {
+  const base = { temperature: 0.9, maxOutputTokens: m.maxOutputTokens };
+  if (!m.thinking) return base;
+  // `thinkingConfig` postdates @google/generative-ai@0.21, so it is absent from
+  // the SDK's types. The SDK forwards `generationConfig` to the request body
+  // verbatim, so the key still reaches the API.
+  return { ...base, thinkingConfig: m.thinking } as unknown as GenerationConfig;
 }
 
 const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
@@ -128,8 +127,9 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
     const statuses: (number | undefined)[] = [];
     let timedOut = false;
 
-    for (const { name, noThinking } of MODELS) {
-      const budget = Math.min(PER_MODEL_MS, DEADLINE_MS - (Date.now() - started));
+    for (const m of MODELS) {
+      const { name } = m;
+      const budget = Math.min(m.timeoutMs, DEADLINE_MS - (Date.now() - started));
       if (budget < MIN_ATTEMPT_MS) {
         timedOut = true;
         break;
@@ -139,10 +139,14 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
       try {
         const model = genAI.getGenerativeModel({
           model: name,
-          generationConfig: configFor(noThinking),
+          generationConfig: configFor(m),
         });
         const result = await model.generateContent(prompt, { signal: controller.signal });
         const suggestion = result.response.text();
+        const finish = result.response.candidates?.[0]?.finishReason;
+        if (finish === "MAX_TOKENS" && suggestion.trim().length < MIN_COMPLETE_CHARS) {
+          throw new Error(`${name} hit the token cap with a short answer`);
+        }
         if (!suggestion?.trim()) throw new Error(`${name} returned an empty response`);
         return NextResponse.json({ suggestion, model: name }, { status: 200 });
       } catch (error) {
