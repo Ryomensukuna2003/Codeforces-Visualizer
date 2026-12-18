@@ -64,8 +64,29 @@ export const TIER_TEXT = [
   "text-tier-4",
 ] as const;
 
-/** The rung where the difficulty wall starts — flagged red throughout. */
-export const WALL = 1600;
+const DEFAULT_WALL = 1600;
+const MAX_RATING = 3500;
+
+/** The rung where the difficulty wall starts for this user — flagged red throughout. */
+export function wallFor(rating?: number | null): number {
+  if (!rating) return DEFAULT_WALL;
+  return Math.min(MAX_RATING, Math.floor(rating / 100) * 100 + 300);
+}
+
+/** The 13 rungs of the problem ladder: the wall sits 400 below the top, clamped to 800-3500. */
+export function ladderWindow(wall: number): { from: number; to: number } {
+  let to = wall + 400;
+  let from = to - 1200;
+  if (from < 800) {
+    from = 800;
+    to = 2000;
+  }
+  if (to > MAX_RATING) {
+    to = MAX_RATING;
+    from = to - 1200;
+  }
+  return { from, to };
+}
 
 export function tierIndex(rating: number | undefined | null): number {
   if (!rating) return 0;

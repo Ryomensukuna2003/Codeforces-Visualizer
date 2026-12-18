@@ -20,7 +20,7 @@ import {
   TagList,
   rowClass,
 } from "@/components/dossier/primitives";
-import { WALL, group, ratingText } from "@/lib/dossier";
+import { group, ladderWindow, ratingText, wallFor } from "@/lib/dossier";
 import { TTL, getJson } from "@/lib/api-cache";
 import { isRecommended, rungCoverage, solvedKeys, weakTags } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -35,8 +35,8 @@ const CHIP_COUNT = 4;
  * clear well under 30% of any rung, so the original floor left every bar
  * invisible against its own track.
  */
-function rungFill(rating: number, pct: number): string {
-  if (rating >= WALL) return "bg-red-500";
+function rungFill(rating: number, pct: number, wall: number): string {
+  if (rating >= wall) return "bg-red-500";
   if (pct >= 60) return "bg-foreground";
   if (pct >= 30) return "bg-tier-3";
   return "bg-muted-foreground";
@@ -66,7 +66,7 @@ export default function ProblemsPage() {
   const [tagsSeeded, setTagsSeeded] = useState(false);
 
   const { Attempted } = useUsernameStore() as { Attempted: string[] };
-  const { allSubmissionsData } = useStore() as any;
+  const { allSubmissionsData, userInfoData } = useStore() as any;
   // Bumped by the retry button. `load` lives inside the effect, so re-running the
   // effect is the only way to call it again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -130,10 +130,12 @@ export default function ProblemsPage() {
     }
   }, [weak, tagsSeeded]);
 
-  const rungs = useMemo(
-    () => rungCoverage(problems, Array.from(solved), 800, 2000, 100),
-    [problems, solved]
-  );
+  const wall = wallFor(userInfoData?.result?.[0]?.rating);
+
+  const rungs = useMemo(() => {
+    const { from, to } = ladderWindow(wall);
+    return rungCoverage(problems, Array.from(solved), from, to, 100);
+  }, [problems, solved, wall]);
 
   const filtered = useMemo(() => {
     const out = problems.filter((p) => {
@@ -142,7 +144,7 @@ export default function ProblemsPage() {
       if (activeTags.length && !activeTags.some((t) => p.tags?.includes(t))) return false;
       if (recommended) {
         if (solved.has(`${p.name}|${p.rating}`)) return false;
-        if (!isRecommended(p.tags ?? [], weakSet, p.rating)) return false;
+        if (!isRecommended(p.tags ?? [], weakSet, wall, p.rating)) return false;
       }
       return true;
     });
@@ -161,6 +163,7 @@ export default function ProblemsPage() {
     recommended,
     solved,
     weakSet,
+    wall,
     sortOrder,
   ]);
 
@@ -223,7 +226,7 @@ export default function ProblemsPage() {
 
       {/* Rung coverage — which rung are you stuck on --------------------- */}
       <div className="border-b border-rule">
-        <FigCaption aside={<span className="text-red-500">the wall starts at {WALL}</span>}>
+        <FigCaption aside={<span className="text-red-500">the wall starts at {wall}</span>}>
           Rung coverage · solved of every problem at each rating
         </FigCaption>
         {/* One continuous ladder, not a row of floating bars: the rungs are a
@@ -241,7 +244,7 @@ export default function ProblemsPage() {
               >
                 <div className="bg-track" style={{ height: `${isLoading ? 100 : 100 - r.pct}%` }} />
                 <div
-                  className={rungFill(r.rating, r.pct)}
+                  className={rungFill(r.rating, r.pct, wall)}
                   style={{ height: `${isLoading ? 0 : r.pct}%` }}
                 />
               </div>
@@ -256,7 +259,7 @@ export default function ProblemsPage() {
                 <div
                   className={cn(
                     "font-mono text-label tabular-nums",
-                    r.rating >= WALL ? "text-red-500" : "text-muted-foreground"
+                    r.rating >= wall ? "text-red-500" : "text-muted-foreground"
                   )}
                 >
                   {r.rating}

@@ -1,6 +1,5 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
-import { WALL } from "./dossier";
 
 /**
  * tailwind-merge has to be told about the seven named type steps.
@@ -545,7 +544,12 @@ export function buildVerdict(
 }
 
 /** Does this problem sit on one of the user's weak tags? Drives the FOR YOU badge. */
-export function isRecommended(tags: string[], weak: Set<string>, rating?: number): boolean {
-  if (!rating || rating < WALL - 200) return false;
+export function isRecommended(
+  tags: string[],
+  weak: Set<string>,
+  wall: number,
+  rating?: number
+): boolean {
+  if (!rating || rating < wall - 300 || rating > wall + 100) return false;
   return tags.some((t) => weak.has(t));
 }
