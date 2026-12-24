@@ -63,7 +63,8 @@ export function ImprovementSuggestion({
   userData,
   problemStats,
   ready,
-}: ImprovementSuggestionProps & { ready: boolean }) {
+  submissionsFailed = false,
+}: ImprovementSuggestionProps & { ready: boolean; submissionsFailed?: boolean }) {
   const { username } = useUsernameStore() as { username: string };
   const [saved, setSaved] = useState<Saved | null>(null);
   const [fresh, setFresh] = useState(false);
@@ -104,7 +105,7 @@ export function ImprovementSuggestion({
   }, [justDone]);
 
   const getSuggestion = async () => {
-    if (inflight.current) return;
+    if (inflight.current || submissionsFailed) return;
     const controller = new AbortController();
     inflight.current = controller;
     const handle = username;
@@ -178,7 +179,9 @@ export function ImprovementSuggestion({
         : error
       : justDone
         ? "Answer ready."
-        : "";
+        : submissionsFailed
+          ? "Submissions did not load."
+          : "";
 
   const action =
     "border border-rule px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 max-md:min-h-[44px]";
@@ -220,11 +223,13 @@ export function ImprovementSuggestion({
           type="button"
           className={action}
           onClick={waiting ? cancel : getSuggestion}
-          disabled={!waiting && !ready}
+          disabled={!waiting && (!ready || submissionsFailed)}
         >
           {waiting
             ? "Cancel"
-            : error
+            : submissionsFailed
+              ? "Needs your submissions"
+              : error
               ? "Try again"
               : suggestion
                 ? "Ask again"
