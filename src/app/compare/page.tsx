@@ -431,7 +431,7 @@ export default function ComparePage() {
             What they have solved that you have not
           </FigCaption>
           <div className="flex flex-wrap border-b border-rule">
-            <FilterCell className={stackedCell}>
+            <FilterCell stacked>
               <RatingRange
                 from={from}
                 to={to}
@@ -445,7 +445,7 @@ export default function ComparePage() {
                 }}
               />
             </FilterCell>
-            <FilterCell className={stackedCell}>
+            <FilterCell stacked>
               <span className="text-faint">newest of their solves first</span>
             </FilterCell>
           </div>
