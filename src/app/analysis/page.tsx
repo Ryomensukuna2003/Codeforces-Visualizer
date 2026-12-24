@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useStore } from "@/components/Providers/fetchAPI";
 import {
   FigCaption,
   Notice,
+  PageHeader,
   StatStrip,
   TagChip,
   PartFailed,
 } from "@/components/dossier/primitives";
 import { clock, eyebrowFor, group, hourClock, loadFailureText, longDate, signed, verdictShort } from "@/lib/dossier";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { timeCostPerTag } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -55,31 +57,6 @@ export default function AnalysisPage() {
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // A control shaped like a menu owes the two ways out of one. Escape returns
-  // focus to the trigger: closing unmounts the popup, so without this
-  // focus lands on a removed node and Tab restarts from the top of the document.
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setDropdownOpen(false);
-      triggerRef.current?.focus();
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (!pickerRef.current?.contains(e.target as Node)) setDropdownOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [dropdownOpen]);
-
   useEffect(() => {
     if (!allRating?.result) return;
     const sorted = [...allRating.result].sort(
@@ -239,98 +216,35 @@ export default function AnalysisPage() {
 
   return (
     <>
-      {/* Header + contest picker ---------------------------------------- */}
-      <div className="border-b border-rule px-5 pb-[18px] pt-[22px]">
-        <div className="mb-2.5 font-display text-label uppercase text-faint">
-          {eyebrowFor("/analysis")}
-        </div>
-        <h1 className="mb-4 font-display text-title font-bold text-foreground">
-          Timeline
-        </h1>
-      </div>
+      <PageHeader eyebrow={eyebrowFor("/analysis")} title="Timeline" />
 
-      {/* Its own strip, edge to edge, rather than a bordered box floating inside
-          the header block — the same rule the filter rows follow. */}
-      <div ref={pickerRef} className="relative border-b border-rule">
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setDropdownOpen((v) => !v)}
-          aria-expanded={dropdownOpen}
-          aria-haspopup="listbox"
-          aria-controls="contest-picker"
-          className="flex w-full items-center justify-between gap-4 bg-inset px-5 py-3 text-left transition-colors hover:bg-rowhover"
+      <div className="border-b border-rule">
+        <Select
+          value={selectedContest ? String(selectedContest.contestId) : undefined}
+          onValueChange={(v) =>
+            setSelectedContest(contests.find((c) => String(c.contestId) === v) ?? null)
+          }
         >
-          <span className="min-w-0 truncate text-body text-foreground">
-            {selectedContest ? (
-              <>
-                {selectedContest.contestName}
-                <span className="ml-3 text-faint">
-                  {longDate(selectedContest.ratingUpdateTimeSeconds)}
-                </span>
-              </>
-            ) : (
-              "Select a contest to analyze"
-            )}
-          </span>
-          <span className="flex shrink-0 items-center gap-3.5">
-            <span className="hidden text-meta text-faint sm:inline">
-              {Math.max(0, contests.length - (selectedContest ? 1 : 0))} more contests
-            </span>
-            <ChevronDown
-              className={cn(
-                "h-[15px] w-[15px] text-muted-foreground transition-transform",
-                dropdownOpen && "rotate-180"
-              )}
-            />
-          </span>
-        </button>
-
-        {dropdownOpen && (
-          <div
-            id="contest-picker"
-            className="absolute inset-x-0 z-50 max-h-[60vh] overflow-y-auto border-b border-rule bg-card duration-200 animate-in fade-in slide-in-from-top-1"
+          <SelectTrigger
+            aria-label="Contest"
+            className="h-auto min-h-[44px] gap-4 border-0 bg-inset px-5 py-3 hover:bg-rowhover"
           >
-            {contests.length === 0 && (
-              <div className="px-5 py-3.5 text-meta text-muted-foreground">
-                No rated contests found. Set a handle in the sidebar.
-              </div>
-            )}
-            {contests.map((c) => {
-              const delta = c.newRating - c.oldRating;
-              return (
-                <button
-                  key={c.contestId}
-                  type="button"
-                  onClick={() => {
-                    setSelectedContest(c);
-                    setDropdownOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between gap-4 border-b border-hair px-5 py-3 text-left transition-colors last:border-0 hover:bg-rowhover"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-body text-foreground">
-                      {c.contestName}
-                    </span>
-                    <span className="text-label text-faint">
-                      {longDate(c.ratingUpdateTimeSeconds)}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 border px-2 py-0.5 text-label tabular-nums",
-                      delta >= 0
-                        ? "border-rule text-foreground"
-                        : "border-red-500 text-alert"
-                    )}
-                  >
-                    {signed(delta)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left">
+              <SelectValue placeholder="Select a contest to analyze" />
+              <span className="hidden shrink-0 text-meta text-faint sm:inline">
+                {Math.max(0, contests.length - (selectedContest ? 1 : 0))} more contests
+              </span>
+            </span>
+          </SelectTrigger>
+          <SelectContent className="rounded-none">
+            {contests.map((c) => (
+              <SelectItem key={c.contestId} value={String(c.contestId)}>
+                {c.contestName}
+                <span className="ml-3 text-faint">{longDate(c.ratingUpdateTimeSeconds)}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {typeof userInfoData === "string" && !(allSubmissionsData?.result && allRating?.result) ? (
