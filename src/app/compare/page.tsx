@@ -515,9 +515,12 @@ export default function ComparePage() {
               { label: "Met", value: group(record.met) },
               // A dash, not a zero: "0 ahead, 0 behind" reads as dead even, which
               // is a claim about a matchup that never happened.
-              { label: "You ahead", value: record.met ? group(record.won) : "—" },
               {
-                label: "Behind",
+                label: mine ? "You ahead" : `${profiles.you.handle} ahead`,
+                value: record.met ? group(record.won) : "—",
+              },
+              {
+                label: mine ? "Behind" : `${profiles.you.handle} behind`,
                 value: record.met ? group(record.lost) : "—",
                 accent: record.lost > record.won,
               },
