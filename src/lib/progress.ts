@@ -377,14 +377,13 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
   }
   const today = dayNumberOf(nowSec);
 
-  let endsToday = days.has(today);
+  const endsToday = days.has(today);
   let cursor = endsToday ? today : today - 1;
   let current = 0;
   while (days.has(cursor)) {
     current++;
     cursor--;
   }
-  if (current === 0) endsToday = false;
 
   let longest = 0;
   let longestEnd: number | null = null;

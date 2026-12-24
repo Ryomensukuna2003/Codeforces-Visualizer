@@ -77,7 +77,7 @@ export function readVisit(
   try {
     const record = readAll(storage, now).get(key);
     const kind = classify(record, now);
-    if (!record || kind === "new") return { baselineMs: null, kind: "new" };
+    if (!record) return { baselineMs: null, kind: "new" };
     return { baselineMs: kind === "same-day" ? record.prevAt : record.lastAt, kind };
   } catch {
     return { baselineMs: null, kind: "same-day" };
@@ -92,7 +92,7 @@ export function commitVisit(storage: VisitStorage, handle: string, now: number):
     const all = readAll(storage, now);
     const record = all.get(key);
     const kind = classify(record, now);
-    if (!record || kind === "new") {
+    if (!record) {
       all.set(key, { day: localDay(now), lastAt: now, prevAt: null });
     } else if (kind === "same-day") {
       all.set(key, { ...record, lastAt: now });

@@ -85,7 +85,7 @@ export function SinceStrip({
 
   let title = "Last 30 days";
   let aside = baseline.status === "pending" ? "" : "Come back after your next contest.";
-  if (hasBase && since) {
+  if (since) {
     title = fromSnapshot ? `Since ${dateOf(baseSec)}` : "Since your last visit";
     aside = fromSnapshot ? "last opened here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
   } else if (hasBase) {
