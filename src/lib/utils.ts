@@ -507,7 +507,9 @@ export function buildVerdict(
     parts.push({
       text: recent
         ? "Your first rated contest was in the last 30 days. "
-        : "No rated contest in the last 30 days. ",
+        : ratingsOf(allRating).length === 0
+          ? "No rated contest yet. "
+          : "No rated contest in the last 30 days. ",
     });
   } else if (d30 > 0 && lopsided) {
     parts.push({ text: "You are improving — but only below " });
