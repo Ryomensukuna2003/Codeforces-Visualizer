@@ -380,6 +380,7 @@ export function CodeforcesVisualizerComponent() {
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") return;
       setCopied("failed");
+      window.prompt("Copy this link", url);
     }
   };
 
