@@ -384,3 +384,157 @@ export function buildH2HVerdict(params: {
 
   return parts;
 }
+
+/* In-contest timeline ------------------------------------------------------- */
+
+export type TimelineSide = {
+  marks: { at: number; ok: boolean }[];
+  solvedAt: number | null;
+  failed: number;
+};
+
+export type TimelineRow = {
+  index: string;
+  name: string;
+  rating?: number;
+  you: TimelineSide;
+  rival: TimelineSide;
+  /** +1 you solved first (or only you solved), -1 they did, 0 same second, null nobody solved. */
+  first: 1 | -1 | 0 | null;
+};
+
+export type ContestTimeline = {
+  rows: TimelineRow[];
+  youSolved: number;
+  rivalSolved: number;
+  lastAt: number;
+};
+
+type Meta = { name: string; rating?: number };
+
+/** Codeforces reports 2147483647 for submissions that have no contest clock. */
+const MAX_CLOCK = 2147483646;
+
+function sideMarks(payload: any, contestId: number, meta: Map<string, Meta>) {
+  const subs = payload?.result ?? payload;
+  const byProblem = new Map<string, { at: number; ok: boolean }[]>();
+  if (!Array.isArray(subs)) return byProblem;
+
+  const kept: { index: string; at: number; ok: boolean }[] = [];
+  for (const s of subs) {
+    const p = s?.problem;
+    const at = s?.relativeTimeSeconds;
+    if (
+      p?.contestId !== contestId ||
+      s?.author?.participantType !== "CONTESTANT" ||
+      typeof at !== "number" ||
+      !Number.isFinite(at) ||
+      at < 0 ||
+      at > MAX_CLOCK ||
+      typeof p.index !== "string" ||
+      typeof s.verdict !== "string" ||
+      s.verdict === "TESTING"
+    )
+      continue;
+    kept.push({ index: p.index, at, ok: s.verdict === "OK" });
+    if (!meta.has(p.index))
+      meta.set(p.index, {
+        name: typeof p.name === "string" ? p.name : "",
+        rating: typeof p.rating === "number" ? p.rating : undefined,
+      });
+  }
+
+  kept.sort((a, b) => a.at - b.at);
+  const done = new Set<string>();
+  for (const k of kept) {
+    if (done.has(k.index)) continue;
+    const list = byProblem.get(k.index) ?? [];
+    list.push({ at: k.at, ok: k.ok });
+    byProblem.set(k.index, list);
+    if (k.ok) done.add(k.index);
+  }
+  return byProblem;
+}
+
+function toSide(marks: { at: number; ok: boolean }[] | undefined): TimelineSide {
+  const list = marks ?? [];
+  const win = list.find((m) => m.ok);
+  return { marks: list, solvedAt: win ? win.at : null, failed: list.filter((m) => !m.ok).length };
+}
+
+export function contestTimeline(youSubs: any, rivalSubs: any, contestId: number): ContestTimeline {
+  const meta = new Map<string, Meta>();
+  const mine = sideMarks(youSubs, contestId, meta);
+  const theirs = sideMarks(rivalSubs, contestId, meta);
+
+  const indexes = [...new Set([...mine.keys(), ...theirs.keys()])].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true })
+  );
+
+  let lastAt = 0;
+  let youSolved = 0;
+  let rivalSolved = 0;
+  const rows: TimelineRow[] = indexes.map((index) => {
+    const you = toSide(mine.get(index));
+    const rival = toSide(theirs.get(index));
+    for (const m of [...you.marks, ...rival.marks]) if (m.at > lastAt) lastAt = m.at;
+    if (you.solvedAt !== null) youSolved++;
+    if (rival.solvedAt !== null) rivalSolved++;
+
+    let first: TimelineRow["first"] = null;
+    if (you.solvedAt !== null && rival.solvedAt !== null)
+      first = you.solvedAt < rival.solvedAt ? 1 : you.solvedAt > rival.solvedAt ? -1 : 0;
+    else if (you.solvedAt !== null) first = 1;
+    else if (rival.solvedAt !== null) first = -1;
+
+    const m = meta.get(index);
+    return { index, name: m?.name ?? "", rating: m?.rating, you, rival, first };
+  });
+
+  return { rows, youSolved, rivalSolved, lastAt };
+}
+
+export function timelineDuration(listedSeconds: number | undefined, lastAt: number): number {
+  if (typeof listedSeconds === "number" && listedSeconds > 0) return listedSeconds;
+  return Math.max(7200, Math.ceil(lastAt / 1800) * 1800);
+}
+
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+}
+
+function attempts(n: number): string {
+  return `${n} failed attempt${n === 1 ? "" : "s"}`;
+}
+
+export function sideText(s: TimelineSide): { text: string; label: string } {
+  if (s.solvedAt !== null) {
+    const at = clock(s.solvedAt);
+    return {
+      text: s.failed > 0 ? `${at} +${s.failed}` : at,
+      label: s.failed > 0 ? `solved at ${at} after ${attempts(s.failed)}` : `solved at ${at}`,
+    };
+  }
+  if (s.marks.length) return { text: `−${s.marks.length}`, label: `not solved, ${attempts(s.marks.length)}` };
+  return { text: "—", label: "no attempt" };
+}
+
+export function timelineSentence(t: ContestTimeline, you: string, rival: string): string {
+  if (!t.rows.length) return "";
+  const parts = [`${you} solved ${t.youSolved}, ${rival} solved ${t.rivalSolved}.`];
+
+  const firsts = (side: 1 | -1) => t.rows.filter((r) => r.first === side).map((r) => r.index);
+  const mineFirst = firsts(1);
+  const theirsFirst = firsts(-1);
+  const named: string[] = [];
+  if (mineFirst.length) named.push(`${you} on ${mineFirst.join(", ")}`);
+  if (theirsFirst.length) named.push(`${rival} on ${theirsFirst.join(", ")}`);
+  if (named.length) parts.push(`First to solve: ${named.join("; ")}.`);
+
+  if (t.rows.every((r) => r.you.marks.length === 0))
+    parts.push(`${you} has no in-contest submissions on record.`);
+  if (t.rows.every((r) => r.rival.marks.length === 0))
+    parts.push(`${rival} has no in-contest submissions on record.`);
+  return parts.join(" ");
+}

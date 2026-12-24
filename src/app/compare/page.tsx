@@ -4,22 +4,25 @@ import * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric } from "@/components/Providers/fetchAPI";
+import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import { cachedGet, TTL } from "@/lib/api-cache";
 import { HANDLE_RE } from "@/lib/analytics";
 import { cn, reachFloor } from "@/lib/utils";
 import {
   buildH2HVerdict,
+  contestTimeline,
   gapSeries,
   h2hRecord,
   sharedContests,
   solveDiff,
   solvedProblems,
   tagLedger,
+  timelineDuration,
   type SharedContest,
   type TagLedgerRow,
 } from "@/lib/compare";
 import { DeltaRow } from "@/components/dossier/RankBandChart";
+import { CompareTimeline } from "@/components/dossier/CompareTimeline";
 import {
   BoxTabs,
   FigCaption,
@@ -39,7 +42,7 @@ import {
   Table,
   TagList,
 } from "@/components/dossier/primitives";
-import { group, longDate, ratingText, shortDate, signed } from "@/lib/dossier";
+import { group, longDate, ratingText, shortDate, signed, withHandle } from "@/lib/dossier";
 
 /** The three payloads a comparison needs, per handle. */
 type Payloads = { info: any; subs: any; rating: any };
@@ -101,6 +104,13 @@ export default function ComparePage() {
   const [page, setPage] = useState(1);
   const [from, setFrom] = useState(800);
   const [to, setTo] = useState(1100);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [listed, setListed] = useState<{ state: "idle" | "pending" | "failed" | "ok"; data: any[] }>({
+    state: "idle",
+    data: [],
+  });
+  const timelineCounted = React.useRef(false);
+  const { contestData } = useStore() as any;
 
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
@@ -129,6 +139,8 @@ export default function ComparePage() {
     setRival(null);
     setPage(1);
     setProblem(null);
+    setOpenId(null);
+    timelineCounted.current = false;
 
     if (!a || !b) {
       setProblem({ text: idleText(a, b), kind: "input" });
@@ -150,6 +162,8 @@ export default function ComparePage() {
       ]);
       setYou(ya);
       setRival(rb);
+      const latest = sharedContests(ya.rating, rb.rating).at(-1);
+      setOpenId(latest ? latest.contestId : null);
       writeCompareUrl(a, b, username);
       countMetric("compare:completed");
     } catch (error) {
@@ -267,6 +281,53 @@ export default function ComparePage() {
     else rows.sort((a, b) => (b.outcome === -1 ? b.margin : 0) - (a.outcome === -1 ? a.margin : 0));
     return rows.slice(0, 20);
   }, [shared, tab]);
+
+  useEffect(() => {
+    setOpenId((id) => (id !== null && contestRows.some((c) => c.contestId === id) ? id : null));
+  }, [contestRows]);
+
+  const needsList = openId !== null && !contestData?.result;
+  useEffect(() => {
+    if (!needsList || listed.state !== "idle") return;
+    setListed({ state: "pending", data: [] });
+    cachedGet("https://codeforces.com/api/contest.list?gym=false", TTL.contests)
+      .then((r) => setListed({ state: "ok", data: r.data?.result ?? [] }))
+      .catch(() => setListed({ state: "failed", data: [] }));
+  }, [needsList, listed.state]);
+
+  const openContest = useMemo(
+    () => (openId === null ? null : contestRows.find((c) => c.contestId === openId) ?? null),
+    [openId, contestRows]
+  );
+  const openTimeline = useMemo(
+    () => (openContest && you && rival ? contestTimeline(you.subs, rival.subs, openContest.contestId) : null),
+    [openContest, you, rival]
+  );
+  const openLength = useMemo(() => {
+    if (!openContest || !openTimeline) return { duration: null as number | null, known: false };
+    const list: any[] | null = contestData?.result ?? (listed.state === "ok" ? listed.data : null);
+    if (list) {
+      const seconds = list.find((c) => c?.id === openContest.contestId)?.durationSeconds;
+      return {
+        duration: timelineDuration(seconds, openTimeline.lastAt),
+        known: typeof seconds === "number" && seconds > 0,
+      };
+    }
+    if (listed.state === "failed") return { duration: timelineDuration(undefined, openTimeline.lastAt), known: false };
+    return { duration: null as number | null, known: false };
+  }, [openContest, openTimeline, contestData, listed]);
+
+  const toggleTimeline = (id: number) => {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    if (!timelineCounted.current) {
+      timelineCounted.current = true;
+      countMetric("compare:timeline");
+    }
+  };
 
   const totalPages = Math.max(1, Math.ceil(inReach.length / PER_PAGE));
   const visible = inReach.slice((page - 1) * PER_PAGE, page * PER_PAGE);
@@ -506,15 +567,39 @@ export default function ComparePage() {
                   <TH className="w-[96px] max-sm:hidden">You</TH>
                   <TH className="w-[96px] max-sm:hidden">Them</TH>
                   <TH className="w-[160px] max-sm:hidden">Margin</TH>
+                  <TH className="w-[104px] max-sm:hidden">
+                    <span className="sr-only">Timeline</span>
+                  </TH>
                 </THead>
                 {contestRows.map((c) => (
-                  <ContestRow key={c.contestId} c={c} />
+                  <React.Fragment key={c.contestId}>
+                    <ContestRow c={c} open={openId === c.contestId} onToggle={() => toggleTimeline(c.contestId)} />
+                    {openContest?.contestId === c.contestId && openTimeline ? (
+                      <div role="row">
+                        <div role="cell">
+                          <CompareTimeline
+                            contest={c}
+                            you={profiles.you.handle}
+                            rival={profiles.rival.handle}
+                            timeline={openTimeline}
+                            duration={openLength.duration}
+                            durationKnown={openLength.known}
+                            analysisHref={withHandle(`/analysis?contest=${c.contestId}`, profiles.you.handle)}
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                  </React.Fragment>
                 ))}
               </Table>
             </>
           ) : (
             <Notice>
-              {profiles.you?.handle} and {profiles.rival?.handle} have no rated contest in common.
+              {!you?.rating?.result?.length
+                ? `${profiles.you?.handle} has no rated contests yet, so there is no shared round to compare.`
+                : !rival?.rating?.result?.length
+                  ? `${profiles.rival?.handle} has no rated contests yet, so there is no shared round to compare.`
+                  : `${profiles.you?.handle} and ${profiles.rival?.handle} have no rated contest in common.`}
             </Notice>
           )}
 
@@ -614,7 +699,7 @@ export default function ComparePage() {
 
 /* Rows --------------------------------------------------------------------- */
 
-function ContestRow({ c }: { c: SharedContest }) {
+function ContestRow({ c, open, onToggle }: { c: SharedContest; open: boolean; onToggle: () => void }) {
   const won = c.outcome === 1;
   const drawn = c.outcome === 0;
   // log10 over four decades: 264x fills about 60 % and 4601x about 92 % of the half track.
@@ -682,6 +767,17 @@ function ContestRow({ c }: { c: SharedContest }) {
         >
           {drawn ? "tie" : `${c.margin < 10 ? c.margin.toFixed(1) : Math.round(c.margin)}×`}
         </span>
+      </TD>
+      <TD className="relative z-10 max-sm:col-span-4 max-sm:justify-start max-sm:px-0 sm:w-[104px]">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={`tl-${c.contestId}`}
+          className="border border-field px-2.5 py-1.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground aria-expanded:bg-foreground aria-expanded:text-background max-md:min-h-[44px]"
+        >
+          Timeline<span className="sr-only"> of {c.contestName}</span>
+        </button>
       </TD>
     </Row>
   );
