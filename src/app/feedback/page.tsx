@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Label, Notice, PageHeader } from "@/components/dossier/primitives";
 import {
   FEEDBACK_CATEGORIES,
@@ -36,6 +36,21 @@ export default function FeedbackPage() {
       cancelled = true;
     };
   }, []);
+
+  const scores = Array.from({ length: RATING_MAX }, (_, i) => i + 1);
+  const scoreRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onScoreKey = (e: React.KeyboardEvent, n: number) => {
+    const next =
+      e.key === "ArrowRight" || e.key === "ArrowUp"
+        ? Math.min(n + 1, RATING_MAX)
+        : e.key === "ArrowLeft" || e.key === "ArrowDown"
+          ? Math.max(n - 1, 1)
+          : null;
+    if (next === null) return;
+    e.preventDefault();
+    setRating(next);
+    scoreRefs.current[next - 1]?.focus();
+  };
 
   const trimmed = message.trim();
   const remaining = MESSAGE_MAX - trimmed.length;
@@ -95,7 +110,7 @@ export default function FeedbackPage() {
               onClick={reset}
               className="border border-rule px-3 py-2 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
             >
-              Leave another
+              Write another
             </button>
           }
         />
@@ -141,8 +156,8 @@ export default function FeedbackPage() {
           {/* One segmented control, not six floating buttons — they are a single
               choice, so they share edges. Red is for failure and urgency, so the
               selected state is the plain inverted fill the other tabs use. */}
-          <div className="flex flex-wrap border border-field">
-            {FEEDBACK_CATEGORIES.map((c, i) => {
+          <div className="grid grid-cols-2 gap-px border border-field bg-field sm:grid-cols-3">
+            {FEEDBACK_CATEGORIES.map((c) => {
               const active = category === c.value;
               return (
                 <button
@@ -151,11 +166,10 @@ export default function FeedbackPage() {
                   onClick={() => setCategory(c.value)}
                   aria-pressed={active}
                   className={cn(
-                    "px-3 py-2 text-meta transition-colors",
-                    i > 0 && "border-l border-field",
+                    "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]",
                     active
                       ? "bg-foreground font-medium text-background"
-                      : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
+                      : "bg-background text-muted-foreground hover:bg-rowhover hover:text-foreground"
                   )}
                 >
                   {c.label}
@@ -173,30 +187,37 @@ export default function FeedbackPage() {
             <Label>optional</Label>
           </div>
           <div className="flex items-center gap-2">
-            {/* One meter, not five floating cells — they fill left to right, so
-                they share edges the way the Stand bars do. */}
-            <div className="flex border border-field">
-              {Array.from({ length: RATING_MAX }, (_, i) => i + 1).map((n) => (
+            <div role="radiogroup" aria-label="Overall score" className="flex border border-field">
+              {scores.map((n) => (
                 <button
                   key={n}
+                  ref={(el) => {
+                    scoreRefs.current[n - 1] = el;
+                  }}
                   type="button"
-                  onClick={() => setRating(rating === n ? null : n)}
+                  role="radio"
+                  aria-checked={rating === n}
                   aria-label={`${n} out of ${RATING_MAX}`}
-                  aria-pressed={rating !== null && n <= rating}
+                  tabIndex={n === (rating ?? 1) ? 0 : -1}
+                  onClick={() => setRating(rating === n ? null : n)}
+                  onKeyDown={(e) => onScoreKey(e, n)}
                   className={cn(
-                    "h-8 w-10 transition-colors",
+                    "h-8 w-10 font-mono text-meta tabular-nums transition-colors max-md:h-11 max-md:w-11",
                     n > 1 && "border-l border-field",
                     rating !== null && n <= rating
-                      ? "bg-foreground"
-                      : "bg-track hover:bg-rowhover"
+                      ? "bg-foreground text-background"
+                      : "bg-track text-muted-foreground hover:bg-rowhover hover:text-foreground"
                   )}
-                />
+                >
+                  {n}
+                </button>
               ))}
             </div>
             <span className="ml-2 font-mono text-meta tabular-nums text-faint">
-              {rating === null ? "—" : `${rating} / ${RATING_MAX}`}
+              {rating === null ? "no score" : `${rating} of ${RATING_MAX}`}
             </span>
           </div>
+          <p className="mt-2 text-meta text-faint">1 is poor, {RATING_MAX} is very good</p>
         </fieldset>
 
         {/* Message ----------------------------------------------------- */}
@@ -212,7 +233,7 @@ export default function FeedbackPage() {
               )}
             >
               {trimmed.length < MESSAGE_MIN
-                ? `${MESSAGE_MIN - trimmed.length} more to go`
+                ? `${MESSAGE_MIN - trimmed.length} more characters`
                 : `${group(remaining)} left`}
             </span>
           </div>
@@ -226,8 +247,7 @@ export default function FeedbackPage() {
             className="w-full resize-y border border-field bg-transparent px-4 py-3 text-body text-foreground placeholder:text-faint focus:border-muted-foreground"
           />
 
-          {/* Honeypot — off-screen rather than display:none so bots still find it. */}
-          <div aria-hidden className="pointer-events-none absolute -left-[9999px] top-0">
+          <div aria-hidden className="hidden">
             <label htmlFor={HONEYPOT_FIELD}>Website</label>
             <input
               id={HONEYPOT_FIELD}
@@ -243,18 +263,19 @@ export default function FeedbackPage() {
 
         {/* Submit ------------------------------------------------------ */}
         <div className="flex flex-wrap items-center gap-4 border-b border-rule px-5 py-5">
+          {error ? (
+            <span role="alert" className="w-full text-meta text-alert">
+              {error}
+            </span>
+          ) : null}
           <button
             type="submit"
             disabled={!canSend || status === "sending"}
-            className="bg-foreground px-4 py-2.5 text-meta font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="bg-foreground px-4 py-2.5 text-meta font-medium text-background transition-opacity max-md:min-h-[44px] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {status === "sending" ? "Sending…" : "Send anonymously"}
           </button>
-          {error ? (
-            <span role="alert" className="text-meta text-alert">
-              {error}
-            </span>
-          ) : (
+          {error ? null : (
             <span className="text-meta text-faint">
               {canSend ? "Ready to send." : "Pick a topic and write a few words."}
             </span>
