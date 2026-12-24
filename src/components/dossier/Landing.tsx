@@ -47,11 +47,6 @@ export function Landing() {
   };
   const [handle, setHandle] = React.useState("");
   const [error, setError] = React.useState("");
-  const inputRef = React.useRef<HTMLInputElement>(null);
-
-  React.useEffect(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
-  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +74,6 @@ export function Landing() {
       <form onSubmit={submit} className="mt-6 max-w-[420px]">
         <FloatingLabelInput
           id="landing-handle"
-          ref={inputRef}
           label="Handle"
           className="block caret-primary max-md:min-h-[44px]"
           style={{ caretShape: "block" } as React.CSSProperties}
