@@ -196,7 +196,9 @@ export function FigCaption({
       )}
     >
       <span className="text-meta font-medium text-muted-foreground">{children}</span>
-      {aside ? <span className="text-label text-faint">{aside}</span> : null}
+      {aside ? (
+        <span className="text-label leading-[1.45] text-faint max-sm:basis-full">{aside}</span>
+      ) : null}
     </div>
   );
 }
