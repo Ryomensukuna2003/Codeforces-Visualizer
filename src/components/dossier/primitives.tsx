@@ -93,7 +93,7 @@ export function PageHeader({
           <Label caps className="mb-3 block font-display">
             {eyebrow}
           </Label>
-          <h1 className="font-display text-title font-bold text-foreground">{title}</h1>
+          <h1 className="font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance]">{title}</h1>
         </div>
         {actions ? (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
@@ -118,32 +118,57 @@ export type Stat = {
   note?: React.ReactNode;
 };
 
+const STAT_COLS = {
+  2: "lg:grid-cols-2",
+  3: "lg:grid-cols-3",
+  4: "lg:grid-cols-4",
+  5: "lg:grid-cols-5",
+  6: "lg:grid-cols-6",
+} as const;
+
 export function StatStrip({
   items,
+  cols,
   children,
 }: {
   items: Stat[];
+  /** Forces the column count from `lg` up; otherwise cells are at least 150 px wide. */
+  cols?: keyof typeof STAT_COLS;
   children?: React.ReactNode;
 }) {
+  const odd = items.length % 2 === 1 && !children;
   return (
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {items.map((s) => (
-        <div key={s.label} className="min-w-[150px] flex-1 px-5 py-4">
-          <Label className="mb-2.5 block">{s.label}</Label>
+    <div className="overflow-hidden border-b border-rule">
+      <div
+        className={cn(
+          "-mb-px -mr-px grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]",
+          cols && STAT_COLS[cols]
+        )}
+      >
+        {items.map((s, i) => (
           <div
+            key={s.label}
             className={cn(
-              "font-display text-stat font-bold tabular-nums",
-              s.accent ? "text-alert" : "text-foreground"
+              "border-b border-r border-hair px-5 py-4",
+              odd && i === items.length - 1 && "max-sm:col-span-2"
             )}
           >
-            {s.value}
+            <Label className="mb-2.5 block">{s.label}</Label>
+            <div
+              className={cn(
+                "font-display text-stat font-bold tabular-nums",
+                s.accent ? "text-alert" : "text-foreground"
+              )}
+            >
+              {s.value}
+            </div>
+            {s.note !== undefined ? (
+              <div className="mt-2 text-label tabular-nums text-faint">{s.note}</div>
+            ) : null}
           </div>
-          {s.note !== undefined ? (
-            <div className="mt-2 text-label tabular-nums text-faint">{s.note}</div>
-          ) : null}
-        </div>
-      ))}
-      {children}
+        ))}
+        {children}
+      </div>
     </div>
   );
 }
@@ -171,18 +196,42 @@ export function FigCaption({
       )}
     >
       <span className="text-meta font-medium text-muted-foreground">{children}</span>
-      {aside ? <span className="text-label text-faint">{aside}</span> : null}
+      {aside ? (
+        <span className="text-label leading-[1.45] text-faint max-sm:basis-full">{aside}</span>
+      ) : null}
     </div>
   );
 }
 
 /* Table ------------------------------------------------------------------- */
 
+export function Table({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="table" aria-label={label} className={className}>
+      {children}
+    </div>
+  );
+}
+
+export function Row({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+  return <div role="row" className={cn(rowClass, className)} {...props} />;
+}
+
 /** Column headers stay put on 100-row pages. */
 export function THead({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-stretch border-b border-rule bg-inset">
-      {children}
+    <div role="rowgroup" className="sticky top-0 z-10 border-b border-rule bg-inset">
+      <div role="row" className="flex items-stretch">
+        {children}
+      </div>
     </div>
   );
 }
@@ -198,6 +247,7 @@ export function TH({
 }) {
   return (
     <div
+      role="columnheader"
       className={cn(
         "flex items-center py-2.5 text-label font-medium uppercase text-faint",
         first ? "flex-1 px-5" : "shrink-0 justify-center px-2",
@@ -227,6 +277,7 @@ export function TD({
 }) {
   return (
     <div
+      role="cell"
       className={cn(
         "flex items-center",
         // Data cells never wrap — a two-line date in a one-line row reads as a
@@ -342,10 +393,13 @@ export function FilterCell({
   label,
   children,
   className,
+  stacked,
 }: {
   label?: string;
   children: React.ReactNode;
   className?: string;
+  /** Under `sm` the cell takes its own full-width row. */
+  stacked?: boolean;
 }) {
   return (
     <div
@@ -357,7 +411,9 @@ export function FilterCell({
         // `field-cell` moves the focus underline onto this box, so it spans the
         // whole cell rather than just the control sitting in its padding.
         "field-cell flex items-stretch gap-2 pl-4 pr-4 text-meta text-muted-foreground",
-        "border-l border-hair first:border-l-0 first:pl-5",
+        "border-l border-hair first:border-l-0 first:pl-5 max-md:min-h-[44px]",
+        stacked &&
+          "max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5",
         className
       )}
     >
@@ -383,7 +439,7 @@ export function RatingRange({
   // own rules, so it reads as a cell in the strip rather than a chip inside it.
   // The side hairlines are what say "you can type here".
   const field =
-    "w-[76px] self-stretch border-x border-field bg-transparent px-2 text-center font-mono text-meta tabular-nums text-foreground focus:border-x-muted-foreground";
+    "w-[76px] self-stretch max-md:min-h-[44px] border-x border-field bg-transparent px-2 text-center font-mono text-meta tabular-nums text-foreground focus:border-x-muted-foreground";
   return (
     <>
       <span className="flex items-center text-faint">rating</span>
@@ -468,14 +524,71 @@ export function EmptyOrLoading({
   empty: React.ReactNode;
 }) {
   if (loading) return <Notice>Reading Codeforces…</Notice>;
-  if (!hasHandle) return <Notice>Set a handle in the sidebar to load this.</Notice>;
+  if (!hasHandle) return <NoHandle />;
   return <Notice>{filtered ?? empty}</Notice>;
 }
 
-export function Notice({ children }: { children: React.ReactNode }) {
+const actionButton =
+  "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
+
+function NoHandle() {
+  const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
+    setUsernamePopupisopen: (isOpen: boolean) => void;
+  };
   return (
-    <div className="flex items-center justify-center border-b border-hair px-5 py-16 text-center text-body text-muted-foreground">
-      {children}
+    <Notice
+      action={
+        <button type="button" onClick={() => setUsernamePopupisopen(true)} className={actionButton}>
+          Set a handle
+        </button>
+      }
+    >
+      No handle is set.
+    </Notice>
+  );
+}
+
+export function DataFailed({
+  error,
+  handle,
+  onRetry,
+  onChangeHandle,
+}: {
+  error: string;
+  handle: string;
+  onRetry: () => void;
+  onChangeHandle: () => void;
+}) {
+  const badHandle = error === "Username is not Valid";
+  return (
+    <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
+      <p className="max-w-[62ch]">
+        {badHandle
+          ? `Codeforces has no user named ${handle}. Check the spelling.`
+          : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute."}
+      </p>
+      <button
+        type="button"
+        onClick={badHandle ? onChangeHandle : onRetry}
+        className={cn(actionButton, "mt-4")}
+      >
+        {badHandle ? "Change handle" : "Try again"}
+      </button>
+    </div>
+  );
+}
+
+export function Notice({
+  children,
+  action,
+}: {
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
+      <div className="max-w-[62ch]">{children}</div>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
