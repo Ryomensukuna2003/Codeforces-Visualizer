@@ -3,7 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useStore } from "@/components/Providers/fetchAPI";
+import { useUsernameStore } from "@/components/Providers/contextProvider";
 import {
+  DataFailed,
+  EmptyOrLoading,
   FigCaption,
   Notice,
   PageHeader,
@@ -11,7 +14,7 @@ import {
   TagChip,
   PartFailed,
 } from "@/components/dossier/primitives";
-import { clock, eyebrowFor, group, hourClock, loadFailureText, longDate, signed, verdictShort } from "@/lib/dossier";
+import { axisTick, duration, eyebrowFor, group, longDate, signed, verdictShort } from "@/lib/dossier";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { timeCostPerTag } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -53,7 +56,11 @@ interface ProblemSummary {
 const FALLBACK_DURATION = 7200;
 
 export default function AnalysisPage() {
-  const { allRating, allSubmissionsData, contestData, userInfoData, partError } = useStore() as any;
+  const { allRating, allSubmissionsData, contestData, userInfoData, partError, fetchData } = useStore() as any;
+  const { username, setUsernamePopupisopen } = useUsernameStore() as unknown as {
+    username: string;
+    setUsernamePopupisopen: (isOpen: boolean) => void;
+  };
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
@@ -96,7 +103,7 @@ export default function AnalysisPage() {
     : 0;
 
   /** contest.list is already in the store — no extra request for the x-scale. */
-  const duration = useMemo(() => {
+  const contestLength = useMemo(() => {
     const match = (contestData?.result ?? []).find(
       (c: any) => c.id === selectedContest?.contestId
     );
@@ -176,7 +183,7 @@ export default function AnalysisPage() {
     const byStart = [...problemSummaries].sort(
       (a, b) => a.firstAttemptTime - b.firstAttemptTime
     );
-    const pos = (t: number) => `${Math.min(100, Math.max(0, (t / duration) * 100))}%`;
+    const pos = (t: number) => `${Math.min(100, Math.max(0, (t / contestLength) * 100))}%`;
     let cursor = 0;
     const out = byStart.map((p) => {
       const end = p.solved ? p.solveTime! : p.lastAttemptTime;
@@ -185,17 +192,17 @@ export default function AnalysisPage() {
       return {
         ...p,
         thinkLeft: pos(start),
-        thinkWidth: `${Math.min(100, Math.max(0, ((end - start) / duration) * 100))}%`,
+        thinkWidth: `${Math.min(100, Math.max(0, ((end - start) / contestLength) * 100))}%`,
         markPositions: p.marks.map((m) => ({ left: pos(m.at), ac: m.ac })),
-        result: p.solved ? `AC ${clock(p.solveTime!)}` : "Unsolved",
+        result: p.solved ? `AC ${duration(p.solveTime!)}` : "Unsolved",
       };
     });
     return out.sort((a, b) => a.index.localeCompare(b.index));
-  }, [problemSummaries, duration]);
+  }, [problemSummaries, contestLength]);
 
   const axisTicks = useMemo(
-    () => [0, 0.25, 0.5, 0.75, 1].map((f) => hourClock(duration * f)),
-    [duration]
+    () => [0, 0.25, 0.5, 0.75, 1].map((f) => axisTick(contestLength * f)),
+    [contestLength]
   );
 
   const costTags = useMemo(
@@ -248,7 +255,12 @@ export default function AnalysisPage() {
       </div>
 
       {typeof userInfoData === "string" && !(allSubmissionsData?.result && allRating?.result) ? (
-        <Notice>{loadFailureText(userInfoData)}</Notice>
+        <DataFailed
+          error={userInfoData}
+          handle={username}
+          onRetry={() => void fetchData(username, true)}
+          onChangeHandle={() => setUsernamePopupisopen(true)}
+        />
       ) : partError?.rating && !allRating?.result ? (
         <Notice>
           <PartFailed text="Rating history did not load." />
@@ -258,7 +270,11 @@ export default function AnalysisPage() {
           <PartFailed text="Submissions did not load." />
         </Notice>
       ) : !selectedContest ? (
-        <Notice>Pick any rated contest above to see where the round went.</Notice>
+        <EmptyOrLoading
+          loading={!!username && !allRating?.result}
+          hasHandle={!!username}
+          empty="No rated contest yet. A post-mortem appears after the first one."
+        />
       ) : !allSubmissionsData?.result ? (
         <Notice>Reading submissions…</Notice>
       ) : (
@@ -278,7 +294,7 @@ export default function AnalysisPage() {
                 label: "Solved / tried",
                 value: `${solvedCount} / ${problemSummaries.length}`,
               },
-              { label: "Time wasted", value: clock(totalWasted), accent: totalWasted > 0 },
+              { label: "Time on failed tries", value: duration(totalWasted), accent: totalWasted > 0 },
             ]}
           />
 
@@ -302,7 +318,7 @@ export default function AnalysisPage() {
                 </span>
               }
             >
-              Where the {Math.round((duration / 3600) * 10) / 10} hours went
+              Where the {axisTick(contestLength)} went
             </FigCaption>
 
             {lanes.length ? (
@@ -326,8 +342,8 @@ export default function AnalysisPage() {
                       role="img"
                       aria-label={`${l.index}: ${
                         l.solved
-                          ? `solved at ${clock(l.solveTime!)}`
-                          : `unsolved, last attempt at ${clock(l.lastAttemptTime)}`
+                          ? `solved at ${duration(l.solveTime!)}`
+                          : `unsolved, last attempt at ${duration(l.lastAttemptTime)}`
                       } after ${l.markPositions.length} attempt${
                         l.markPositions.length === 1 ? "" : "s"
                       }`}
@@ -367,7 +383,13 @@ export default function AnalysisPage() {
                   <span className="hidden w-[42px] shrink-0 sm:block" aria-hidden />
                   <div className="relative flex min-w-0 flex-1">
                     {axisTicks.slice(0, -1).map((t, i) => (
-                      <span key={t + i} className="flex-1 text-label tabular-nums text-faint">
+                      <span
+                        key={t + i}
+                        className={cn(
+                          "flex-1 text-label tabular-nums text-faint",
+                          i % 2 === 1 && "max-sm:hidden"
+                        )}
+                      >
                         {t}
                       </span>
                     ))}
@@ -386,7 +408,7 @@ export default function AnalysisPage() {
           {/* Breakdown + tag cost --------------------------------------- */}
           <div className="flex flex-col items-stretch xl:flex-row">
             <div className="min-w-0 flex-1 xl:border-r xl:border-rule">
-              <FigCaption>Problem breakdown</FigCaption>
+              <FigCaption aside="only problems with a submission">Problem breakdown</FigCaption>
               {/* Connected rows, not floating cards: the panel beside this one
                   already divides with hairlines, and two panels side by side
                   cannot disagree about what a row is. */}
@@ -430,7 +452,7 @@ export default function AnalysisPage() {
                               : "border-alert bg-alert uppercase text-background"
                           )}
                         >
-                          {p.solved ? `AC in ${clock(p.solveTime!)}` : "Unsolved"}
+                          {p.solved ? `AC in ${duration(p.solveTime!)}` : "Unsolved"}
                         </span>
                       </div>
                       <div className="mt-2.5 flex flex-wrap items-center gap-3.5 text-label text-muted-foreground">
@@ -455,7 +477,7 @@ export default function AnalysisPage() {
             </div>
 
             <div className="shrink-0 border-t border-rule xl:w-[452px] xl:border-t-0">
-              <FigCaption>Tags that cost you time</FigCaption>
+              <FigCaption>Tags behind the failed tries</FigCaption>
               {costTags.length ? (
                 costTags.map((t) => (
                   <a
@@ -477,7 +499,7 @@ export default function AnalysisPage() {
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-alert">
-                      −{clock(t.seconds)}
+                      −{duration(t.seconds)}
                       <ArrowRight className="h-[11px] w-[11px]" />
                     </span>
                   </a>
@@ -488,10 +510,18 @@ export default function AnalysisPage() {
 
               {totalWasted > 0 && failedTagShare ? (
                 <div className="border-l-2 border-red-500 bg-flag-wash py-4 pl-[18px] pr-5 text-meta leading-[1.7] text-muted-foreground">
-                  You lost <b className="text-foreground">{clock(totalWasted)}</b> to failed
-                  attempts — {Math.round((totalWasted / duration) * 100)}% of the round.{" "}
-                  {failedTagShare.count} of {failedTagShare.of} came from{" "}
-                  <b className="text-foreground">{failedTagShare.tag}</b>.
+                  <b className="text-foreground">{duration(totalWasted)}</b> went to failed
+                  tries, {Math.round((totalWasted / contestLength) * 100)}% of the round.{" "}
+                  {failedTagShare.count === failedTagShare.of ? (
+                    <>
+                      All of it was on <b className="text-foreground">{failedTagShare.tag}</b>.
+                    </>
+                  ) : (
+                    <>
+                      {failedTagShare.count} of {failedTagShare.of} failed problems had the tag{" "}
+                      <b className="text-foreground">{failedTagShare.tag}</b>.
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>
