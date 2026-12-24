@@ -108,7 +108,7 @@ Contest Performance:
 Tags and Topics:
 - Top Solved Tags: ${JSON.stringify(userData.topSolvedTags)}
 
-Write 250-350 words in markdown with exactly these 4 short sections, with playful humor:
+Write at most 300 words in markdown with exactly these 4 short sections, with playful humor:
 
 1. **Rating Reality Check**: Reflect on the current and max ratings. Push them further, and swap sarcasm for witty praise if the rating is already solid (1700+).
 
@@ -129,6 +129,7 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
 
     for (const m of MODELS) {
       const { name } = m;
+      if (request.signal.aborted) return fail("failed");
       const budget = Math.min(m.timeoutMs, DEADLINE_MS - (Date.now() - started));
       if (budget < MIN_ATTEMPT_MS) {
         timedOut = true;
@@ -136,6 +137,8 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
       }
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), budget);
+      const onClientAbort = () => controller.abort();
+      request.signal.addEventListener("abort", onClientAbort, { once: true });
       try {
         const model = genAI.getGenerativeModel({
           model: name,
@@ -150,6 +153,7 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
         if (!suggestion?.trim()) throw new Error(`${name} returned an empty response`);
         return NextResponse.json({ suggestion, model: name }, { status: 200 });
       } catch (error) {
+        if (request.signal.aborted) return fail("failed");
         const status = (error as { status?: number })?.status;
         console.error(`[getsuggestion] ${name} failed:`, status ?? error);
         if (controller.signal.aborted) timedOut = true;
@@ -157,10 +161,12 @@ Make sure the tone is always uplifting, even when teasing. You're a coach, not a
         if (status === 401 || status === 403) return fail("failed");
       } finally {
         clearTimeout(timer);
+        request.signal.removeEventListener("abort", onClientAbort);
       }
     }
 
-    if (timedOut) return fail("timeout");
+    const lastStatus = statuses[statuses.length - 1];
+    if (timedOut && lastStatus !== 429) return fail("timeout");
     if (statuses.length > 0 && statuses.every((s) => s === 429)) return fail("quota");
     if (statuses.some((s) => s === 429 || s === 503)) return fail("busy");
     return fail("failed");
