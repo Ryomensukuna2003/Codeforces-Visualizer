@@ -7,7 +7,7 @@ import { ArrowRightLeft } from "lucide-react";
 import { ModeToggle, ThemeRow } from "@/components/ui/toggle";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
-import { NAV } from "@/lib/dossier";
+import { NAV, withHandle } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
 import { ScrollStrip } from "./ScrollStrip";
@@ -132,7 +132,7 @@ export function DossierSidebar() {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={withHandle(item.href, username)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",
@@ -148,7 +148,7 @@ export function DossierSidebar() {
             );
           })}
           <Link
-            href="/compare"
+            href={withHandle("/compare", username)}
             aria-current={pathname.startsWith("/compare") ? "page" : undefined}
             className={cn(
               "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:hidden",
@@ -167,7 +167,7 @@ export function DossierSidebar() {
       <ThemeRow className="max-md:hidden" />
 
       <Link
-        href="/compare"
+        href={withHandle("/compare", username)}
         className="hidden border-t border-rule px-[18px] py-4 transition-colors hover:bg-rowhover md:block"
       >
         <Label className="mb-2.5 block">Compare</Label>
