@@ -7,6 +7,7 @@ import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric } from "@/components/Providers/fetchAPI";
 import { HANDLE_RE } from "@/lib/analytics";
 import { NAV } from "@/lib/dossier";
+import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
 
 /**
@@ -23,6 +24,19 @@ import { Label } from "./primitives";
  * and every `PageHeader` already use, because this is the same document's cover
  * rather than a different kind of page.
  */
+function Bold({ accent, children }: { accent?: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "font-display font-bold tabular-nums",
+        accent ? "text-alert" : "text-foreground"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 const EXAMPLES = ["tourist", "Benq"];
 const HANDLE_ERROR =
   "A handle has letters, digits, underscore, dot or hyphen, 24 characters at most.";
@@ -124,16 +138,17 @@ export function Landing() {
 
       <div className="mt-8 max-w-[62ch]">
         <Label caps className="mb-3 block font-display">
-          Sample verdict
+          Example verdict
         </Label>
         <div className="border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
           <p className="text-lead text-foreground [text-wrap:pretty]">
-            Rated 1201, peak 1471. Down 89 in the last 30 days over 6 contests. 17
-            new problems solved. Weakest topic: hashing, 0 of 4 accepted.
+            You are sliding — <Bold accent>-62</Bold> in the last 30 days. Your AC
+            rate is <Bold>71%</Bold> on ≤1400 problems and <Bold accent>23%</Bold>{" "}
+            above it. 7 of your last 12 failed submissions were <Bold>dp</Bold>.
           </p>
         </div>
         <p className="mt-3 text-meta text-faint">
-          Every dossier starts with a verdict like this one, built from the
+          Every dossier opens with a verdict in this form, built from the
           account&apos;s own numbers.
         </p>
       </div>
