@@ -88,12 +88,11 @@ export type RatingDelta = {
   from: number;
   to: number;
   delta: number;
-  /** The window holds the handle's first rated contest, whose `oldRating` is 0. */
-  first: boolean;
-  /** That first contest is the only one in the window, so there is no "before". */
+  /**
+   * The only contest in the window is the handle's first rated one, whose
+   * `oldRating` is 0, so there is no "before" to measure from.
+   */
   firstOnly: boolean;
-  /** Rated contests in the window. */
-  count: number;
 };
 
 /**
@@ -120,7 +119,7 @@ export function deltaSince(
   const first = firstOfWindow === all[0] && firstOfWindow.oldRating === 0;
   const from = first ? firstOfWindow.newRating : firstOfWindow.oldRating;
   const firstOnly = first && inWindow.length === 1;
-  return { from, to: last.newRating, delta: last.newRating - from, first, firstOnly, count: inWindow.length };
+  return { from, to: last.newRating, delta: last.newRating - from, firstOnly };
 }
 
 export type WindowStats = {
