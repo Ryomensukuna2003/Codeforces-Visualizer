@@ -382,6 +382,10 @@ type Streaks = {
   /** Local noon of the longest run's last day in epoch seconds, or null with no accepted day. */
   longestEndSec: number | null;
   longestRunning: boolean;
+  /** Local noon of the newest accepted day, or null when there is none. */
+  lastSolveDay: number | null;
+  /** Local noon of the current run's first day, or null when `current` is 0. */
+  currentStartDay: number | null;
   /** Accepted days among the 30 local days ending today. */
   days30: number;
 };
@@ -397,6 +401,8 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
     if (s.verdict === "OK") days.add(dayNumberOf(s.creationTimeSeconds));
   }
   const today = dayNumberOf(nowSec);
+  let lastDay: number | null = null;
+  for (const d of days) if (d <= today && (lastDay === null || d > lastDay)) lastDay = d;
 
   const endsToday = days.has(today);
   let cursor = endsToday ? today : today - 1;
@@ -428,6 +434,8 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
     longest,
     longestEndSec: longestEnd === null ? null : dayNumberToLocalNoonSec(longestEnd),
     longestRunning: longestEnd !== null && longestEnd >= today - 1,
+    lastSolveDay: lastDay === null ? null : dayNumberToLocalNoonSec(lastDay),
+    currentStartDay: current > 0 ? dayNumberToLocalNoonSec(cursor + 1) : null,
     days30,
   };
 }

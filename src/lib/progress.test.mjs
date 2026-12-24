@@ -445,5 +445,38 @@ const tl = (t) => t * 86400;
   assert.equal(outside.solved, 0);
 }
 
+// ---------- G34: lastSolveDay and currentStartDay
+
+{
+  const now = at(2026, 12, 24, 12);
+  const noon = (y, m, d) => at(y, m, d, 12);
+  const never = streaks([], now);
+  assert.equal(never.lastSolveDay, null);
+  assert.equal(never.currentStartDay, null);
+
+  const idle = streaks([sub(at(2026, 12, 10, 9), "A", 900), sub(at(2026, 12, 10, 23), "B", 900)], now);
+  assert.equal(idle.current, 0);
+  assert.equal(idle.lastSolveDay, noon(2026, 12, 10));
+  assert.equal(idle.currentStartDay, null);
+
+  const running = streaks(
+    [sub(at(2026, 12, 21, 9), "A", 900), sub(at(2026, 12, 22, 9), "B", 900), sub(at(2026, 12, 23, 9), "C", 900), sub(at(2026, 12, 1, 9), "D", 900)],
+    now,
+  );
+  assert.equal(running.current, 3, "ends yesterday, still alive");
+  assert.equal(running.currentStartDay, noon(2026, 12, 21));
+  assert.equal(running.lastSolveDay, noon(2026, 12, 23));
+
+  const today = streaks([sub(at(2026, 12, 24, 1), "A", 900)], now);
+  assert.equal(today.currentStartDay, noon(2026, 12, 24));
+  assert.equal(today.lastSolveDay, noon(2026, 12, 24));
+
+  const skew = streaks([sub(at(2026, 12, 26, 9), "A", 900), sub(at(2026, 12, 5, 9), "B", 900)], now);
+  assert.equal(skew.lastSolveDay, noon(2026, 12, 5), "a future-stamped solve is ignored");
+
+  const wrong = streaks([sub(at(2026, 12, 20, 9), "A", 900, "WRONG_ANSWER")], now);
+  assert.equal(wrong.lastSolveDay, null);
+}
+
 console.log("progress.test.mjs: all checks passed");
 
