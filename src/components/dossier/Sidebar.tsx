@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRightLeft } from "lucide-react";
@@ -10,6 +10,7 @@ import { useStore } from "@/components/Providers/fetchAPI";
 import { NAV } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
+import { ScrollStrip } from "./ScrollStrip";
 
 /**
  * The permanent numbered sidebar — 196px, full height, on every route.
@@ -28,31 +29,19 @@ export function DossierSidebar() {
   };
   const { userInfoData } = useStore() as unknown as { userInfoData: any };
   const rating = userInfoData?.result?.[0]?.rating;
-  const navRef = useRef<HTMLElement>(null);
-  const [moreRight, setMoreRight] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const sync = () =>
-      setMoreRight(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
-    if (window.matchMedia("(max-width: 767px)").matches) {
-      const link = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (link) {
-        nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
-      }
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    const nav = rootRef.current?.querySelector<HTMLElement>("nav");
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && link) {
+      nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
     }
-    sync();
-    nav.addEventListener("scroll", sync, { passive: true });
-    window.addEventListener("resize", sync);
-    return () => {
-      nav.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
-    };
   }, [pathname]);
 
   return (
-    <div className="relative flex min-h-full w-full flex-col bg-card md:w-[196px]">
+    <div ref={rootRef} className="relative flex min-h-full w-full flex-col bg-card md:w-[196px]">
       <div className="absolute bottom-0 right-0 top-0 z-[2] hidden w-px bg-rule md:block" />
 
       {/* Top bar — one row on mobile, wordmark block on desktop */}
@@ -132,12 +121,11 @@ export function DossierSidebar() {
         </div>
       </button>
 
-      <div className="relative">
-        <nav
-          ref={navRef}
-          aria-label="Sections"
-          className="flex flex-row overflow-x-auto max-md:pr-9 md:flex-col md:overflow-visible"
-        >
+      <ScrollStrip
+        as="nav"
+        aria-label="Sections"
+        stripClassName="flex flex-row max-md:pr-9 md:flex-col md:overflow-visible"
+      >
           {NAV.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -172,17 +160,7 @@ export function DossierSidebar() {
           >
             <span className="whitespace-nowrap text-meta">Compare</span>
           </Link>
-        </nav>
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 flex w-9 items-center justify-center border-l border-rule bg-card text-meta text-muted-foreground md:hidden",
-            moreRight ? "opacity-100" : "opacity-0"
-          )}
-        >
-          ›
-        </span>
-      </div>
+      </ScrollStrip>
 
       <div className="hidden min-h-5 flex-1 md:block" />
 
