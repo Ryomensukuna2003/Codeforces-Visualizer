@@ -44,6 +44,43 @@ function isCacheable(payload: unknown): boolean {
 export type CachedResult<T> = { data: T; cachedAt: number | null };
 
 /**
+ * Network requests in flight, by URL. Pages ask for the same answers at once
+ * (the shell's load and /compare both want a user.status), and Codeforces
+ * rejects bursts of more than about five calls a second.
+ */
+const inFlight = new Map<string, Promise<string>>();
+
+function fetchText(url: string): Promise<string> {
+  const pending = inFlight.get(url);
+  if (pending) return pending;
+  const request = (async () => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url);
+      if (res.ok) return res.text();
+      // Codeforces answers a bad handle with 400 and a `comment` naming it.
+      // Carry both up so callers can tell "you mistyped" from "we are down".
+      let comment = "";
+      try {
+        comment = String(JSON.parse(await res.text())?.comment ?? "");
+      } catch {
+        // Non-JSON error body — the status alone will have to do.
+      }
+      const limited = res.status === 503 || res.status === 429 || /call limit/i.test(comment);
+      if (limited && attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        continue;
+      }
+      throw Object.assign(new Error(`${res.status} ${res.statusText} — ${url}`), {
+        status: res.status,
+        comment,
+      });
+    }
+  })().finally(() => inFlight.delete(url));
+  inFlight.set(url, request);
+  return request;
+}
+
+/**
  * GET `url`, returning a cached copy when it is younger than `ttlMs`.
  * `force` skips the read but still refreshes the stored copy.
  */
@@ -68,23 +105,7 @@ export async function cachedGet<T = any>(
     }
   }
 
-  const res = await fetch(url);
-  if (!res.ok) {
-    // Codeforces answers a bad handle with 400 and a `comment` naming it.
-    // Carry both up so callers can tell "you mistyped" from "we are down".
-    let comment = "";
-    try {
-      comment = String(JSON.parse(await res.text())?.comment ?? "");
-    } catch {
-      // Non-JSON error body — the status alone will have to do.
-    }
-    const err = Object.assign(new Error(`${res.status} ${res.statusText} — ${url}`), {
-      status: res.status,
-      comment,
-    });
-    throw err;
-  }
-  const text = await res.text();
+  const text = await fetchText(url);
   const data = JSON.parse(text) as T;
 
   if (store && isCacheable(data)) {
