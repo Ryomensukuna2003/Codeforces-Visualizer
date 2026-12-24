@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * A handle's own history, oldest first — the thing this table exists to make
+ * A handle's newest 400 rows, oldest first — the thing this table exists to make
  * possible. Public data about a public profile, and nothing about how the site
  * was used.
  */
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     const history = await prisma.snapshot.findMany({
       where: { handle },
-      orderBy: { capturedOn: "asc" },
+      orderBy: { capturedOn: "desc" },
       take: 400,
       select: {
         capturedOn: true,
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
         potential: true,
       },
     });
-    return NextResponse.json({ history });
+    return NextResponse.json({ history: history.reverse() });
   } catch (error) {
     console.error("[snapshot] failed to read history:", error);
     return NextResponse.json({ history: [] });

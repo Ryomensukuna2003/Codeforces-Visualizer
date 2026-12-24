@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
+import { deltaSince } from "./progress";
 
 /**
  * tailwind-merge has to be told about the seven named type steps.
@@ -279,19 +280,16 @@ export function acRateSplit(allSubmissionsData: any, userRating: number) {
 /**
  * Rating movement over the trailing 30 days. Measured from the `oldRating` the
  * user carried into the first in-window contest, so a single contest still
- * yields a real delta.
+ * yields a real delta. A first-ever rated contest has no rating to move from
+ * (`oldRating` is 0), so on its own it counts as no movement.
  *
  * `null` means "no rated contest in the window", which is a different fact from
  * a measured net zero. Returning 0 for both let the verdict tell someone who has
  * not competed in a month that they are "flat over the last 30 days".
  */
 export function deltaLast30d(allRating: any): number | null {
-  const cutoff = Math.floor(Date.now() / 1000) - 30 * 24 * 3600;
-  const window = ratingsOf(allRating)
-    .filter((r) => r.ratingUpdateTimeSeconds >= cutoff)
-    .sort((a, b) => a.ratingUpdateTimeSeconds - b.ratingUpdateTimeSeconds);
-  if (!window.length) return null;
-  return window[window.length - 1].newRating - window[0].oldRating;
+  const d = deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600);
+  return !d || (d.first && d.count === 1) ? null : d.delta;
 }
 
 export type TagRate = { tag: string; ac: number; attempts: number; rate: number };
