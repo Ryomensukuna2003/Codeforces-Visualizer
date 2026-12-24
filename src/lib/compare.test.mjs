@@ -14,6 +14,10 @@ import {
   solveDiff,
   tagLedger,
   buildH2HVerdict,
+  contestTimeline,
+  timelineDuration,
+  timelineSentence,
+  sideText,
 } from "./compare.ts";
 
 const rated = (rows) => ({
@@ -157,3 +161,130 @@ assert.ok(unmet.includes("never been in the same rated contest"), unmet);
 assert.ok(!unmet.includes("finished ahead in"), "no phantom win record");
 
 console.log("compare: ties bucketed once, gap series chronological, tag diff difficulty-neutral — ok");
+
+/* in-contest timeline ------------------------------------------------------ */
+
+const sub = (cid, index, at, verdict = "OK", type = "CONTESTANT", name = `P${index}`, rating) => ({
+  problem: { contestId: cid, index, name, rating },
+  author: { participantType: type },
+  relativeTimeSeconds: at,
+  verdict,
+});
+const payload = (rows) => ({ result: rows });
+
+// 1. Practice, virtual and the "no clock" sentinel give no mark.
+const junk = contestTimeline(
+  payload([
+    sub(1, "A", 100, "OK", "PRACTICE"),
+    sub(1, "A", 100, "OK", "VIRTUAL"),
+    sub(1, "A", 2147483647),
+    sub(1, "A", 100, "TESTING"),
+    sub(1, "A", -1),
+    sub(1, 7, 100),
+  ]),
+  payload([]),
+  1
+);
+assert.deepEqual(junk, { rows: [], youSolved: 0, rivalSolved: 0, lastAt: 0 });
+
+// 2. Another contest gives no row.
+assert.equal(contestTimeline(payload([sub(2, "A", 60)]), payload([sub(2, "A", 60)]), 1).rows.length, 0);
+
+// 3. Wrong, then OK, then a resubmit: one failed mark, one OK mark, nothing after.
+const wrongThenOk = contestTimeline(
+  payload([sub(1, "B", 1680), sub(1, "B", 600, "WRONG_ANSWER"), sub(1, "B", 2400)]),
+  payload([]),
+  1
+).rows[0];
+assert.equal(wrongThenOk.you.failed, 1);
+assert.equal(wrongThenOk.you.solvedAt, 1680);
+assert.deepEqual(wrongThenOk.you.marks, [{ at: 600, ok: false }, { at: 1680, ok: true }]);
+
+// 4. first: only you, same second, nobody.
+const firsts = contestTimeline(
+  payload([sub(1, "C", 5000), sub(1, "D", 300), sub(1, "E", 400, "WRONG_ANSWER"), sub(1, "F", 100), sub(1, "G", 900)]),
+  payload([sub(1, "D", 300), sub(1, "E", 450, "WRONG_ANSWER"), sub(1, "F", 200), sub(1, "G", 800)]),
+  1
+);
+const firstOf = Object.fromEntries(firsts.rows.map((r) => [r.index, r.first]));
+assert.deepEqual(firstOf, { C: 1, D: 0, E: null, F: 1, G: -1 });
+assert.equal(firsts.lastAt, 5000);
+
+// 5. Row order is by index, numeric-aware, whatever the input order.
+const order = contestTimeline(
+  payload([sub(1, "C", 4), sub(1, "B", 3), sub(1, "A2", 2), sub(1, "A1", 1)]),
+  payload([]),
+  1
+);
+assert.deepEqual(order.rows.map((r) => r.index), ["A1", "A2", "B", "C"]);
+
+// 6. A problem only the rival attempted.
+const onlyRival = contestTimeline(payload([]), payload([sub(1, "D", 9480, "OK", "CONTESTANT", "Dee", 2400)]), 1).rows[0];
+assert.equal(onlyRival.you.marks.length, 0);
+assert.equal(sideText(onlyRival.you).text, "—");
+assert.equal(sideText(onlyRival.you).label, "no attempt");
+assert.equal(onlyRival.first, -1);
+assert.equal(onlyRival.name, "Dee");
+assert.equal(onlyRival.rating, 2400);
+
+// 7. Contest length.
+assert.equal(timelineDuration(7200, 9000), 7200);
+assert.equal(timelineDuration(undefined, 9524), 10800);
+assert.equal(timelineDuration(0, 0), 7200);
+
+// sideText forms.
+assert.deepEqual(sideText({ marks: [{ at: 600, ok: false }, { at: 1680, ok: true }], solvedAt: 1680, failed: 1 }), {
+  text: "0:28 +1",
+  label: "solved at 0:28 after 1 failed attempt",
+});
+assert.deepEqual(sideText({ marks: [{ at: 1140, ok: true }], solvedAt: 1140, failed: 0 }), {
+  text: "0:19",
+  label: "solved at 0:19",
+});
+assert.deepEqual(sideText({ marks: [{ at: 1, ok: false }, { at: 2, ok: false }], solvedAt: null, failed: 2 }), {
+  text: "−2",
+  label: "not solved, 2 failed attempts",
+});
+assert.equal(sideText({ marks: [{ at: 3599, ok: true }], solvedAt: 3599, failed: 0 }).text, "0:59", "floors, never rounds up");
+
+// 8. Round 1120 (Div. 1): the times of acceptance 3 give the sentence of acceptance 2.
+const tourist = payload([
+  sub(2262, "A1", 360),
+  sub(2262, "A2", 480),
+  sub(2262, "B", 600, "WRONG_ANSWER"),
+  sub(2262, "B", 1680),
+  sub(2262, "C", 4920),
+]);
+const benq = payload([
+  sub(2262, "A1", 180),
+  sub(2262, "A2", 600),
+  sub(2262, "B", 1140),
+  sub(2262, "C", 2760),
+  sub(2262, "D", 9480),
+]);
+const round = contestTimeline(tourist, benq, 2262);
+assert.equal(
+  timelineSentence(round, "tourist", "Benq"),
+  "tourist solved 4, Benq solved 5. First to solve: tourist on A2; Benq on A1, B, C, D."
+);
+assert.deepEqual(round.rows.map((r) => sideText(r.you).text), ["0:06", "0:08", "0:28 +1", "1:22", "—"]);
+assert.deepEqual(round.rows.map((r) => sideText(r.rival).text), ["0:03", "0:10", "0:19", "0:46", "2:38"]);
+assert.equal(round.lastAt, 9480);
+
+// One side with nothing, nobody solved, and the rival omitted from "first".
+assert.equal(
+  timelineSentence(contestTimeline(payload([]), payload([sub(5, "A", 60)]), 5), "x", "y"),
+  "x solved 0, y solved 1. First to solve: y on A. x has no in-contest submissions on record."
+);
+assert.equal(
+  timelineSentence(contestTimeline(payload([sub(5, "A", 60, "WRONG_ANSWER")]), payload([sub(5, "A", 70, "WRONG_ANSWER")]), 5), "x", "y"),
+  "x solved 0, y solved 0."
+);
+
+// 9. Empty and non-array payloads.
+const empty = { rows: [], youSolved: 0, rivalSolved: 0, lastAt: 0 };
+for (const bad of [undefined, null, {}, { result: "no" }, [], 7])
+  assert.deepEqual(contestTimeline(bad, bad, 1), empty);
+assert.equal(timelineSentence(empty, "x", "y"), "");
+
+console.log("compare: timeline marks, order, first solver, sentence — ok");
