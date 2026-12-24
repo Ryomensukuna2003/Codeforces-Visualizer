@@ -82,8 +82,8 @@ User Data:
 - Max Rank: ${userData.maxRank}
 - Contribution: ${userData.contribution}
 - Friend of Count: ${userData.friendOfCount}
-- Last Online Time: ${userData.lastOnlineTimeSeconds}
-- Registration Time: ${userData.registrationTimeSeconds}
+- Last Online: ${userData.lastOnlineTimeSeconds}
+- Registered: ${userData.registrationTimeSeconds}
 
 Problem Statistics:
 - Total Submissions: ${problemStats.total}
@@ -99,8 +99,7 @@ Contest Performance:
 - Total Contests Participated: ${userData.contestsParticipated}
 - Best Rank: ${userData.bestRank}
 - Worst Rank: ${userData.worstRank}
-- Recent Contests Summary:
-  - Number of Recent Contests: ${userData.recentContests}
+- Rating changes:
   - Average Rating Change: ${userData.averageRatingChange}
   - Best Rating Change: ${userData.bestRatingChange}
   - Worst Rating Change: ${userData.worstRatingChange}
