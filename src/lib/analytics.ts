@@ -51,6 +51,8 @@ const METRICS = [
   "compare:url",
   "error:view",
   "compare:timeline",
+  // claimed / opened is only approximate: a claim counts once per tab session
+  // after a shared link, and an opened link may be claimed in a later session.
   "shared:opened",
   "shared:claimed",
 ] as const;

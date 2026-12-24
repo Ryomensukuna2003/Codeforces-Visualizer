@@ -50,11 +50,28 @@ export type CachedResult<T> = { data: T; cachedAt: number | null };
  */
 const inFlight = new Map<string, Promise<string>>();
 
+/** At most 4 network starts per second; the rest wait their turn. */
+const STARTS_PER_SECOND = 4;
+const recentStarts: number[] = [];
+
+async function startSlot(): Promise<void> {
+  for (;;) {
+    const now = Date.now();
+    while (recentStarts.length && now - recentStarts[0] >= 1000) recentStarts.shift();
+    if (recentStarts.length < STARTS_PER_SECOND) {
+      recentStarts.push(now);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000 - (now - recentStarts[0]) + 5));
+  }
+}
+
 function fetchText(url: string): Promise<string> {
   const pending = inFlight.get(url);
   if (pending) return pending;
   const request = (async () => {
     for (let attempt = 0; ; attempt++) {
+      await startSlot();
       const res = await fetch(url);
       if (res.ok) return res.text();
       // Codeforces answers a bad handle with 400 and a `comment` naming it.
