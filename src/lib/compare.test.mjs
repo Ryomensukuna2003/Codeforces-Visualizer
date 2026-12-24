@@ -310,7 +310,7 @@ assert.ok(
 );
 console.log("compare: neutral verdict names both handles — ok");
 
-/* review fixes: excluded verdicts, teams, ordering, summary sentence --------- */
+/* Excluded verdicts, team submissions, ordering, summary sentence ----------- */
 
 for (const v of ["COMPILATION_ERROR", "SKIPPED", "PARTIAL", "TESTING"]) {
   const t = contestTimeline(payload([sub(1, "A", 100, v), sub(1, "A", 200, "WRONG_ANSWER")]), payload([]), 1).rows[0];
