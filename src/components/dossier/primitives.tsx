@@ -264,7 +264,9 @@ export function RowLink({
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
         {children}
-        <span className="sr-only">, opens Codeforces</span>
+        {/* Pinned: an absolute span after truncated text would sit past the
+            row edge and widen the page. */}
+        <span className="sr-only left-0 top-0">, opens Codeforces</span>
       </a>
     );
   }

@@ -199,7 +199,9 @@ export default function ContestsPage() {
             <TH className="w-[72px] sm:w-[96px]">Rank</TH>
             <TH className="w-[130px] sm:w-[150px]">Rating</TH>
             <TH className="w-[72px] max-sm:hidden lg:w-[170px]">Change</TH>
-            <TH className="w-[52px] max-sm:hidden"> </TH>
+            <TH className="w-[52px] max-sm:hidden">
+              <span className="sr-only">Codeforces link</span>
+            </TH>
           </THead>
           {visible.map((c) => {
             const up = c.delta >= 0;

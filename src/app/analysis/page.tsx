@@ -502,7 +502,7 @@ export default function AnalysisPage() {
                 <Table label="Tags behind the failed tries">
                   {costTags.map((t) => (
                     <Row key={t.tag}>
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-[15px]">
+                      <div role="cell" className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-[15px]">
                         <span className="min-w-0">
                           <RowLink
                             external
