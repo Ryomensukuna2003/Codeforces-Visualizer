@@ -396,7 +396,7 @@ export function CodeforcesVisualizerComponent() {
           <Label caps className="mb-4 block">
             Codeforces dossier
           </Label>
-          <h1 className="break-words font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance] sm:text-display">
+          <h1 className="break-words font-display text-title font-bold text-foreground max-sm:leading-[1.12] [text-wrap:balance] sm:text-display">
             {username}
           </h1>
         </div>
@@ -449,7 +449,7 @@ export function CodeforcesVisualizerComponent() {
                 {copied === "copied" ? "Link copied" : copied === "failed" ? "Copy failed" : ""}
               </span>
             </div>
-            <h1 className="break-words font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance] sm:text-display">
+            <h1 className="break-words font-display text-title font-bold text-foreground max-sm:leading-[1.12] [text-wrap:balance] sm:text-display">
               {userData.handle}
             </h1>
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
