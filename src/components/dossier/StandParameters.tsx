@@ -5,6 +5,8 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { STAND_METRIC_DESCRIPTIONS, type StandRadarDatum } from "@/lib/stand-radar-metrics";
 import { Label } from "./primitives";
+import { countMetric } from "@/components/Providers/fetchAPI";
+import { googleCalendarUrl, icsFilename, icsText } from "@/lib/calendar";
 import { Bar, StandRowPlaceholder } from "../skeleton-components";
 
 const SEG_WIDTH = 5;
@@ -98,7 +100,21 @@ function divOf(name: string): string {
   return /\(([^)]*Div[^)]*)\)/i.exec(name)?.[1] ?? name;
 }
 
-export type UpcomingContest = { id?: number; name: string; startTimeSeconds: number };
+export type UpcomingContest = {
+  id?: number;
+  name: string;
+  startTimeSeconds: number;
+  durationSeconds?: number;
+};
+
+function downloadIcs(c: Parameters<typeof icsText>[0]) {
+  const url = URL.createObjectURL(new Blob([icsText(c)], { type: "text/calendar;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = icsFilename(c);
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** `Sat 3 Sep, 17:35` — enough to plan around without a second line. */
 function startLabel(startSeconds: number): string {
@@ -191,6 +207,37 @@ export function StandParameters({
             </span>
           ) : (
             <span className="text-meta text-faint">none scheduled</span>
+          )}
+        </div>
+
+        <div className="flex min-h-[34px] items-center gap-x-4 border-t border-hair px-5 max-md:min-h-[44px]">
+          {contests === null ? (
+            <Bar className="h-3 w-40" />
+          ) : nextContest?.id !== undefined ? (
+            <>
+              <Label>Add to calendar</Label>
+              <a
+                href={googleCalendarUrl({ ...nextContest, id: nextContest.id })}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => countMetric("calendar:added")}
+                className="inline-flex items-center text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-md:min-h-[44px]"
+              >
+                Google
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  countMetric("calendar:added");
+                  downloadIcs({ ...nextContest, id: nextContest.id as number });
+                }}
+                className="inline-flex items-center text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-md:min-h-[44px]"
+              >
+                .ics file
+              </button>
+            </>
+          ) : (
+            <span className="text-meta text-faint">No contest to add</span>
           )}
         </div>
 
