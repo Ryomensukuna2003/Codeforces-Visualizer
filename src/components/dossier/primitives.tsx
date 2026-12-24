@@ -118,32 +118,57 @@ export type Stat = {
   note?: React.ReactNode;
 };
 
+const STAT_COLS = {
+  2: "lg:grid-cols-2",
+  3: "lg:grid-cols-3",
+  4: "lg:grid-cols-4",
+  5: "lg:grid-cols-5",
+  6: "lg:grid-cols-6",
+} as const;
+
 export function StatStrip({
   items,
+  cols,
   children,
 }: {
   items: Stat[];
+  /** Forces the column count from `lg` up; otherwise cells are at least 150 px wide. */
+  cols?: keyof typeof STAT_COLS;
   children?: React.ReactNode;
 }) {
+  const odd = items.length % 2 === 1 && !children;
   return (
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {items.map((s) => (
-        <div key={s.label} className="min-w-[150px] flex-1 px-5 py-4">
-          <Label className="mb-2.5 block">{s.label}</Label>
+    <div className="overflow-hidden border-b border-rule">
+      <div
+        className={cn(
+          "-mb-px -mr-px grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]",
+          cols && STAT_COLS[cols]
+        )}
+      >
+        {items.map((s, i) => (
           <div
+            key={s.label}
             className={cn(
-              "font-display text-stat font-bold tabular-nums",
-              s.accent ? "text-alert" : "text-foreground"
+              "border-b border-r border-hair px-5 py-4",
+              odd && i === items.length - 1 && "max-sm:col-span-2"
             )}
           >
-            {s.value}
+            <Label className="mb-2.5 block">{s.label}</Label>
+            <div
+              className={cn(
+                "font-display text-stat font-bold tabular-nums",
+                s.accent ? "text-alert" : "text-foreground"
+              )}
+            >
+              {s.value}
+            </div>
+            {s.note !== undefined ? (
+              <div className="mt-2 text-label tabular-nums text-faint">{s.note}</div>
+            ) : null}
           </div>
-          {s.note !== undefined ? (
-            <div className="mt-2 text-label tabular-nums text-faint">{s.note}</div>
-          ) : null}
-        </div>
-      ))}
-      {children}
+        ))}
+        {children}
+      </div>
     </div>
   );
 }
