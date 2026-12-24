@@ -1,18 +1,20 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../../components/Providers/fetchAPI";
 import {
   BoxTabs,
   Notice,
   PageHeader,
+  Row,
+  RowLink,
   TD,
   TH,
   THead,
-  rowClass,
+  Table,
+  actionButton,
 } from "@/components/dossier/primitives";
-import { eyebrowFor, longDate, signed } from "@/lib/dossier";
+import { eyebrowFor, longDate, shortDate, signed } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 
 type RecentAction = {
@@ -66,10 +68,16 @@ function kindOf(title: string): string | null {
 }
 
 export default function BlogsPage() {
-  const { recentBlogs } = useStore() as {
-    recentBlogs?: { result?: RecentAction[] } | RecentAction[];
+  const { recentBlogs, feedError, fetchFeed } = useStore() as {
+    recentBlogs?: { result?: RecentAction[] } | RecentAction[] | null;
+    feedError?: boolean;
+    fetchFeed: (force?: boolean) => void;
   };
   const [tab, setTab] = useState<Tab>("Recent");
+
+  useEffect(() => {
+    if (!useStore.getState().recentBlogs) fetchFeed();
+  }, [fetchFeed]);
 
   const entries = useMemo(() => {
     const raw = Array.isArray(recentBlogs)
@@ -111,31 +119,39 @@ export default function BlogsPage() {
         actions={<BoxTabs options={TABS} value={tab} onChange={setTab} />}
       />
 
-      <THead>
-        <TH first>Title</TH>
-        <TH className="hidden w-[160px] sm:flex">Author</TH>
-        <TH className="hidden w-[140px] md:flex">Date</TH>
-        <TH className="w-[90px]">Votes</TH>
-      </THead>
-
       {rows.length ? (
-        rows.map(({ action, title, kind }) => {
+        <Table label="Recent blog activity">
+          <THead>
+            <TH first>Title</TH>
+            <TH className="hidden w-[160px] sm:flex">Author</TH>
+            <TH className="hidden w-[140px] md:flex">Date</TH>
+            <TH className="w-[90px]">Votes</TH>
+          </THead>
+          {rows.map(({ action, title, kind }) => {
           const entry = action.blogEntry;
           return (
-            <Link
-              key={entry.id}
-              href={`https://codeforces.com/blog/entry/${entry.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={rowClass}
-            >
-              <TD first className="gap-3 py-3.5">
-                <span className="truncate text-body text-foreground">{title}</span>
-                {kind ? (
-                  <span className="shrink-0 border border-chip px-1.5 py-px text-label text-faint">
-                    {kind}
+            <Row key={entry.id}>
+              <TD
+                first
+                className="flex-col items-start justify-center gap-1 py-3.5 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <RowLink
+                  href={`https://codeforces.com/blog/entry/${entry.id}`}
+                  external
+                  className="min-w-0 text-body text-foreground max-sm:line-clamp-2 sm:truncate"
+                >
+                  {title}
+                </RowLink>
+                <span className="flex min-w-0 items-center gap-2 sm:contents">
+                  {kind ? (
+                    <span className="shrink-0 border border-chip px-1.5 py-px text-label text-faint">
+                      {kind}
+                    </span>
+                  ) : null}
+                  <span className="truncate text-label text-faint sm:hidden">
+                    {entry.authorHandle} · {shortDate(action.timeSeconds)}
                   </span>
-                ) : null}
+                </span>
               </TD>
               <TD className="hidden w-[160px] sm:flex">
                 <span className="truncate text-meta text-muted-foreground">
@@ -148,14 +164,25 @@ export default function BlogsPage() {
               <TD
                 className={cn(
                   "w-[90px] font-mono text-meta font-semibold tabular-nums",
-                  entry.rating < 0 ? "text-alert" : "text-foreground"
+                  entry.rating < 0 ? "text-muted-foreground" : "text-foreground"
                 )}
               >
                 {signed(entry.rating)}
               </TD>
-            </Link>
+            </Row>
           );
-        })
+        })}
+        </Table>
+      ) : feedError && !recentBlogs ? (
+        <Notice
+          action={
+            <button type="button" onClick={() => fetchFeed(true)} className={actionButton}>
+              Try again
+            </button>
+          }
+        >
+          The Codeforces feed did not answer. Try again in a minute.
+        </Notice>
       ) : (
         <Notice>
           {entries.length
