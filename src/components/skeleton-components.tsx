@@ -9,27 +9,56 @@ import { Skeleton } from "./ui/skeleton";
  * reading while it loads belongs inside it.
  */
 
-const Bar = ({ className }: { className?: string }) => <Skeleton className={className} />;
+export const Bar = ({ className }: { className?: string }) => <Skeleton className={className} />;
+
+/** The verdict box keeps this minimum in every state, so a quote and a verdict take the same room. */
+export const VERDICT_BOX = "min-h-[271px] sm:min-h-[147px] md:min-h-[178px] lg:min-h-[116px]";
+
+/** Same box as the `text-stat` line it stands in for. */
+export const StatValuePlaceholder = () => <Bar className="h-6 w-16" />;
+
+/** A stand row with its meter not drawn yet. Pass `metric` once the name is known. */
+export const StandRowPlaceholder = ({ metric }: { metric?: string }) => (
+  <div
+    className="flex items-center gap-3 py-2"
+    {...(metric ? { role: "img", "aria-label": `${metric}: loading` } : {})}
+  >
+    {metric ? (
+      <span className="w-[74px] shrink-0 text-meta text-muted-foreground">{metric}</span>
+    ) : (
+      <Bar className="h-3 w-[74px] shrink-0" />
+    )}
+    <Bar className="h-4 min-w-0 flex-1" />
+    {metric ? <span className="w-7 shrink-0" /> : <Bar className="h-3 w-7 shrink-0" />}
+  </div>
+);
 
 const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
   <>
     {/* Masthead */}
     <div className="border-b border-rule px-5 pb-7 pt-8">
-      <Bar className="mb-4 h-3 w-60" />
-      <Bar className="h-8 w-[380px] max-w-full sm:h-14" />
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        <Bar className="h-5 w-20" />
+      <div className="mb-4 h-[22px] sm:h-[11px]">
+        <Bar className="h-3 w-60" />
+      </div>
+      <Bar className="h-[2.1rem] w-[380px] max-w-full sm:h-[3.325rem]" />
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Bar className="h-[19px] w-20" />
         <Bar className="h-4 w-32" />
         <Bar className="h-4 w-24" />
       </div>
       <div className="mt-7 border-l-2 border-hair py-5 pl-6 pr-5">
-        {verdict ?? (
-          <>
-            <Bar className="mb-3 h-3 w-24" />
-            <Bar className="mb-2.5 h-5 w-full max-w-[640px]" />
-            <Bar className="h-5 w-2/3 max-w-[440px]" />
-          </>
-        )}
+        <div className={VERDICT_BOX}>
+          {verdict ?? (
+            <>
+              <Bar className="mb-3 h-3 w-24" />
+              <Bar className="mb-2.5 h-5 w-full max-w-[640px]" />
+              <Bar className="h-5 w-2/3 max-w-[440px]" />
+            </>
+          )}
+        </div>
+        <div className="mt-4 min-h-8 sm:min-h-4">
+          <Bar className="h-3 w-56" />
+        </div>
       </div>
     </div>
 
@@ -37,8 +66,8 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
     <div className="flex flex-wrap items-stretch border-b border-rule">
       {Array.from({ length: 5 }, (_, i) => (
         <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
-          <Bar className="mb-3 h-2.5 w-20" />
-          <Bar className="h-6 w-16" />
+          <Bar className="mb-2.5 h-[11px] w-20" />
+          <StatValuePlaceholder />
         </div>
       ))}
     </div>
@@ -58,16 +87,17 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
         </div>
         <div className="px-5 pb-4 pt-4">
           {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="flex items-center gap-3 py-2">
-              <Bar className="h-3 w-[74px] shrink-0" />
-              <Bar className="h-4 flex-1" />
-              <Bar className="h-3 w-7 shrink-0" />
-            </div>
+            <StandRowPlaceholder key={i} />
           ))}
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-hair px-5 py-3">
-          <Bar className="h-3 w-24" />
-          <Bar className="h-3 w-28" />
+        <div className="border-t border-hair">
+          <div className="flex items-center justify-between gap-3 px-5 py-3">
+            <Bar className="h-3 w-24" />
+            <Bar className="h-3 w-28" />
+          </div>
+          <div className="flex min-h-[34px] items-center border-t border-hair px-5 py-2.5">
+            <Bar className="h-3 w-24" />
+          </div>
         </div>
       </div>
     </div>
@@ -79,7 +109,8 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
         <Bar className="h-3 w-28" />
       </div>
       <div className="px-5 pb-6 pt-4">
-        <Bar className="h-9 w-56" />
+        <div className="mb-3 min-h-[1.35em] text-meta" />
+        <Bar className="h-[38px] w-56" />
       </div>
     </div>
   </>

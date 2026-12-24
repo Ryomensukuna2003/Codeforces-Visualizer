@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { STAND_METRIC_DESCRIPTIONS, type StandRadarDatum } from "@/lib/stand-radar-metrics";
 import { Label } from "./primitives";
+import { Bar, StandRowPlaceholder } from "../skeleton-components";
 
 const SEG_WIDTH = 5;
 const SEG_GAP = 2;
@@ -117,10 +118,13 @@ function startLabel(startSeconds: number): string {
 export function StandParameters({
   data,
   contests = [],
+  loading,
 }: {
   data: StandRadarDatum[];
-  /** Every scheduled contest, soonest first. The first one is the headline. */
-  contests?: UpcomingContest[];
+  /** Every scheduled contest, soonest first. The first one is the headline. `null` means still loading. */
+  contests?: UpcomingContest[] | null;
+  /** Metrics whose data has not arrived. They keep their name and show a placeholder meter. */
+  loading?: string[];
 }) {
   // A live countdown needs a ticking clock; one minute is fine at this precision.
   const [now, setNow] = React.useState<number | null>(null);
@@ -131,12 +135,17 @@ export function StandParameters({
     return () => clearInterval(id);
   }, []);
 
-  const [nextContest, ...rest] = contests;
+  const [nextContest, ...rest] = contests ?? [];
+  const secondRow =
+    "flex min-h-[34px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5";
 
   return (
     <>
     <div className="px-5 pb-4 pt-4">
-      {data.map((row) => (
+      {data.map((row) =>
+        loading?.includes(row.metric) ? (
+          <StandRowPlaceholder key={row.metric} metric={row.metric} />
+        ) : (
         <div
           key={row.metric}
           className="flex items-center gap-3 py-2"
@@ -154,7 +163,8 @@ export function StandParameters({
             {row.value ?? "—"}
           </span>
         </div>
-      ))}
+        )
+      )}
 
     </div>
 
@@ -163,7 +173,11 @@ export function StandParameters({
       <div className="border-t border-hair">
         <div className="flex items-center justify-between gap-3 px-5 py-3">
           <Label>Next contest</Label>
-          {nextContest ? (
+          {contests === null ? (
+            <span className="flex h-[1.35em] items-center text-meta">
+              <Bar className="h-3 w-28" />
+            </span>
+          ) : nextContest ? (
             <span
               className={cn(
                 "truncate text-meta",
@@ -180,14 +194,18 @@ export function StandParameters({
           )}
         </div>
 
-        {rest.length ? (
+        {contests === null ? (
+          <div className={secondRow}>
+            <Bar className="h-3 w-24" />
+          </div>
+        ) : rest.length ? (
           <>
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-controls="upcoming-contest-list"
-              className="flex w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5 text-left transition-colors hover:bg-rowhover"
+              className={cn(secondRow, "text-left transition-colors hover:bg-rowhover")}
             >
               <Label>
                 {open ? "Hide the rest" : `${rest.length} more scheduled`}
@@ -226,7 +244,11 @@ export function StandParameters({
               </div>
             ) : null}
           </>
-        ) : null}
+        ) : (
+          <div className={secondRow}>
+            <Label>No other contests scheduled</Label>
+          </div>
+        )}
       </div>
     </>
   );
