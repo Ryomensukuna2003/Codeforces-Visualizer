@@ -208,7 +208,7 @@ export default function FeedbackPage() {
             <span
               className={cn(
                 "font-mono text-label tabular-nums",
-                remaining < 0 ? "text-red-500" : "text-faint"
+                remaining < 0 ? "text-alert" : "text-faint"
               )}
             >
               {trimmed.length < MESSAGE_MIN
@@ -251,7 +251,7 @@ export default function FeedbackPage() {
             {status === "sending" ? "Sending…" : "Send anonymously"}
           </button>
           {error ? (
-            <span role="alert" className="text-meta text-red-500">
+            <span role="alert" className="text-meta text-alert">
               {error}
             </span>
           ) : (

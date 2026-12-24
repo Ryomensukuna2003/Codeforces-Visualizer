@@ -164,7 +164,14 @@ export function StandParameters({
         <div className="flex items-center justify-between gap-3 px-5 py-3">
           <Label>Next contest</Label>
           {nextContest ? (
-            <span className="truncate text-meta text-red-500">
+            <span
+              className={cn(
+                "truncate text-meta",
+                now !== null && nextContest.startTimeSeconds * 1000 - now < 86_400_000
+                  ? "text-alert"
+                  : "text-muted-foreground"
+              )}
+            >
               {divOf(nextContest.name)}
               {now !== null ? ` · ${countdown(nextContest.startTimeSeconds, now)}` : ""}
             </span>

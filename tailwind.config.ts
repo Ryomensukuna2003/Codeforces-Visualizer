@@ -79,6 +79,7 @@ const config: Config = {
   			   an invalid colour. Nothing consumed them. */
   			/* Dossier tokens — see the token table in globals.css */
   			faint: 'hsl(var(--faint))',
+  			alert: 'hsl(var(--alert))',
   			inset: 'hsl(var(--inset))',
   			rule: 'hsl(var(--rule))',
   			hair: 'hsl(var(--hair))',

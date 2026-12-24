@@ -317,7 +317,7 @@ export default function ComparePage() {
           {/* The verdict — same treatment as the overview's -------------- */}
           <div className="border-b border-rule px-5 pb-7 pt-6">
             <div className="border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
-              <span className="mb-3 block text-label font-medium uppercase text-red-500">
+              <span className="mb-3 block text-label font-medium uppercase text-alert">
                 The head-to-head
               </span>
               <p className="max-w-[68ch] text-lead text-foreground [text-wrap:pretty]">
@@ -327,7 +327,7 @@ export default function ComparePage() {
                       key={i}
                       className={cn(
                         "font-display font-bold tabular-nums",
-                        part.accent ? "text-red-500" : "text-foreground"
+                        part.accent ? "text-alert" : "text-foreground"
                       )}
                     >
                       {part.text}
@@ -531,7 +531,7 @@ function ContestRow({ c }: { c: SharedContest }) {
       <TD
         className={cn(
           "w-[96px] font-mono text-meta tabular-nums",
-          !won && !drawn ? "font-semibold text-red-500" : "text-muted-foreground"
+          !won && !drawn ? "font-semibold text-alert" : "text-muted-foreground"
         )}
       >
         #{group(c.rivalRank)}
@@ -548,7 +548,7 @@ function ContestRow({ c }: { c: SharedContest }) {
         <span
           className={cn(
             "w-11 shrink-0 text-right font-mono text-meta tabular-nums",
-            drawn ? "text-faint" : won ? "text-foreground" : "text-red-500"
+            drawn ? "text-faint" : won ? "text-foreground" : "text-alert"
           )}
         >
           {drawn ? "tie" : `${c.margin < 10 ? c.margin.toFixed(1) : Math.round(c.margin)}×`}

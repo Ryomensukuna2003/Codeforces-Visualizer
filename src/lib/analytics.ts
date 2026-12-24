@@ -38,6 +38,16 @@ export const METRICS = [
   "overview:loaded",
   "coach:clicked",
   "compare:completed",
+  // Return visits and the features meant to cause them. `visit:*` count once per
+  // browser, so `visit:returned / (visit:new + visit:returned)` is a return rate.
+  "visit:new",
+  "visit:returned",
+  "progress:opened",
+  "theme:toggled",
+  "coach:cancelled",
+  "share:copied",
+  "calendar:added",
+  "landing:example",
 ] as const;
 
 export type MetricName = (typeof METRICS)[number];
@@ -74,7 +84,7 @@ export type SnapshotInput = {
 
 /** Codeforces caps handles at 24 characters; anything longer is not one. */
 const HANDLE_MAX = 24;
-const HANDLE_RE = /^[A-Za-z0-9_.-]{1,24}$/;
+export const HANDLE_RE = /^[A-Za-z0-9_.-]{1,24}$/;
 
 /** Tag maps are capped so one malformed post can't write an unbounded blob. */
 const MAX_TAGS = 64;

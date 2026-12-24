@@ -320,7 +320,7 @@ export default function AnalysisPage() {
                       "shrink-0 border px-2 py-0.5 text-label tabular-nums",
                       delta >= 0
                         ? "border-rule text-foreground"
-                        : "border-red-500 text-red-500"
+                        : "border-red-500 text-alert"
                     )}
                   >
                     {signed(delta)}
@@ -424,7 +424,7 @@ export default function AnalysisPage() {
                     <span
                       className={cn(
                         "w-[86px] shrink-0 whitespace-nowrap text-right font-mono text-meta tabular-nums",
-                        l.solved ? "text-foreground" : "text-red-500"
+                        l.solved ? "text-foreground" : "text-alert"
                       )}
                     >
                       {l.result}
@@ -500,7 +500,7 @@ export default function AnalysisPage() {
                             "shrink-0 border px-[9px] py-[3px] text-label tabular-nums",
                             p.solved
                               ? "border-rule text-foreground"
-                              : "border-red-500 bg-red-500 uppercase text-white"
+                              : "border-alert bg-alert uppercase text-background"
                           )}
                         >
                           {p.solved ? `AC in ${clock(p.solveTime!)}` : "Unsolved"}
@@ -510,7 +510,7 @@ export default function AnalysisPage() {
                         <span>
                           {p.attempts} attempt{p.attempts !== 1 ? "s" : ""}
                         </span>
-                        {fails ? <span className="text-red-500">{fails}</span> : null}
+                        {fails ? <span className="text-alert">{fails}</span> : null}
                       </div>
                       {p.tags.length ? (
                         <div className="mt-2.5 flex flex-wrap gap-[5px]">
@@ -549,7 +549,7 @@ export default function AnalysisPage() {
                         {problemSummaries.length} problems
                       </span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-red-500">
+                    <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-alert">
                       −{clock(t.seconds)}
                       <ArrowRight className="h-[11px] w-[11px]" />
                     </span>

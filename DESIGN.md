@@ -144,7 +144,7 @@ Nothing fainter than `faint` is ever text. Rule colours are never used for text.
 | `hair` | `#1a1a1a` | **Row** dividers |
 | `track` | `#131313` | Empty bar / meter track |
 | `rowhover` | `#0f0f0f` | Row hover |
-| `field` | `#333333` | Input and control borders |
+| `field` | `#666666` | Input and control borders (3.7:1, the non-text minimum is 3:1) |
 | `chip` | `#2b2b2b` | Tag chip borders |
 
 **Rules are hierarchical, not uniform.** `rule` separates sections; `hair`
@@ -157,7 +157,9 @@ and both call sites cancelled it to draw a right one instead.
 
 `flag` `#0a0000` (failed row background) · `flag-wash` `#0d0000` (callout) ·
 `flag-rule` `#4a1414` (border) · `flag-fg` `#c26a6a` (tag text in flagged
-cards) · accent `red-500` `#ef4444`.
+cards) · `alert` for red text (`#ef4444` dark, `#b81e1e` light, where `#ef4444` is
+only 3.8:1 on white) · `red-500` `#ef4444` for red fills and rules in both
+themes.
 
 **Focus is not failure.** There is exactly one focus treatment — a 2px
 `foreground` outline on `:focus-visible`, defined once in `globals.css`. No
@@ -166,8 +168,9 @@ are never looks like an error.
 
 ### Rank / difficulty ramp — luminance, never hue
 
-`tier-1` `#5c5c5c` → `tier-2` `#8f8f8f` → `tier-3` `#d4d4d4` → `tier-4`
-`#fafafa`. **Higher rank carries more contrast against the ground** — brighter
+`tier-1` `#808080` → `tier-2` `#a3a3a3` → `tier-3` `#d4d4d4` → `tier-4`
+`#fafafa` (light: `#6b6b6b` → `#525252` → `#333333` → `#0a0a0a`). Every step
+clears 4.5:1 as text, including `tier-1` on its own band fill. **Higher rank carries more contrast against the ground** — brighter
 on black, darker on white. Chart band fills are the same ramp expressed as
 foreground opacity (`RANK_BANDS` in `src/lib/dossier.ts`), so the direction
 inverts with the theme and the ordering survives. Each band is labelled inside

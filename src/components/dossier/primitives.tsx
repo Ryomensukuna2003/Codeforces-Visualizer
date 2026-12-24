@@ -114,6 +114,8 @@ export type Stat = {
   value: React.ReactNode;
   /** Red — reserved for failure and urgency (worst drop, time wasted). */
   accent?: boolean;
+  /** Small line under the figure, e.g. the change since a date. */
+  note?: React.ReactNode;
 };
 
 export function StatStrip({
@@ -131,11 +133,14 @@ export function StatStrip({
           <div
             className={cn(
               "font-display text-stat font-bold tabular-nums",
-              s.accent ? "text-red-500" : "text-foreground"
+              s.accent ? "text-alert" : "text-foreground"
             )}
           >
             {s.value}
           </div>
+          {s.note !== undefined ? (
+            <div className="mt-2 text-label tabular-nums text-faint">{s.note}</div>
+          ) : null}
         </div>
       ))}
       {children}
@@ -317,7 +322,7 @@ export function BoxTabs<T extends string>({
           onClick={() => onChange(opt)}
           aria-pressed={opt === value}
           className={cn(
-            "px-3 py-2 text-meta transition-colors",
+            "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]",
             i > 0 && "border-l border-field",
             opt === value
               ? "bg-foreground font-medium text-background"

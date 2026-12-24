@@ -398,7 +398,7 @@ export function CodeforcesVisualizerComponent() {
             text face; the damning figures switch to the display cut at the same
             size, so the numbers speak in a different voice from the prose. */}
         <div className="mt-7 border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
-          <Label caps className="mb-3 block text-red-500">
+          <Label caps className="mb-3 block text-alert">
             The verdict
           </Label>
           <p className="max-w-[68ch] text-lead text-foreground [text-wrap:pretty]">
@@ -408,7 +408,7 @@ export function CodeforcesVisualizerComponent() {
                   key={i}
                   className={cn(
                     "font-display font-bold tabular-nums",
-                    part.accent ? "text-red-500" : "text-foreground"
+                    part.accent ? "text-alert" : "text-foreground"
                   )}
                 >
                   {part.text}

@@ -226,7 +226,7 @@ export default function ProblemsPage() {
 
       {/* Rung coverage — which rung are you stuck on --------------------- */}
       <div className="border-b border-rule">
-        <FigCaption aside={<span className="text-red-500">the wall starts at {wall}</span>}>
+        <FigCaption aside={<span className="text-alert">the wall starts at {wall}</span>}>
           Rung coverage · solved of every problem at each rating
         </FigCaption>
         {/* One continuous ladder, not a row of floating bars: the rungs are a
@@ -259,7 +259,7 @@ export default function ProblemsPage() {
                 <div
                   className={cn(
                     "font-mono text-label tabular-nums",
-                    r.rating >= wall ? "text-red-500" : "text-muted-foreground"
+                    r.rating >= wall ? "text-alert" : "text-muted-foreground"
                   )}
                 >
                   {r.rating}
@@ -353,7 +353,7 @@ export default function ProblemsPage() {
         <Notice>Loading the problemset…</Notice>
       ) : error ? (
         <div className="flex flex-col items-center justify-center gap-4 border-b border-hair px-5 py-16 text-center">
-          <p className="text-body text-red-500">{error}</p>
+          <p className="text-body text-alert">{error}</p>
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}

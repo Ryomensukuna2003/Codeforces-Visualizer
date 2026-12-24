@@ -3,7 +3,8 @@
  *
  * Palette is black / white / red only. Rank, difficulty and mastery are encoded
  * as luminance steps (`--band-*` fills, `--tier-*` labels), never as hue; red
- * (`text-red-500`) is reserved for failure and urgency. Radius is 0 everywhere.
+ * (`text-alert` for text, `#ef4444` for fills and rules) is reserved for failure
+ * and urgency. Radius is 0 everywhere.
  */
 
 /** Rank tiers, low to high. Index into BAND_FILL / TIER_TEXT / TIER_STROKE. */

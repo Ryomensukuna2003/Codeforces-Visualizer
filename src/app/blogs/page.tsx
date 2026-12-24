@@ -148,7 +148,7 @@ export default function BlogsPage() {
               <TD
                 className={cn(
                   "w-[90px] font-mono text-meta font-semibold tabular-nums",
-                  entry.rating < 0 ? "text-red-500" : "text-foreground"
+                  entry.rating < 0 ? "text-alert" : "text-foreground"
                 )}
               >
                 {signed(entry.rating)}

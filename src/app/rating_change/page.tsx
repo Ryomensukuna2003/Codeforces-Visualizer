@@ -200,7 +200,7 @@ export default function ContestsPage() {
                 </div>
                 <span
                   className={`w-11 text-right font-mono text-meta font-semibold tabular-nums ${
-                    up ? "text-foreground" : "text-red-500"
+                    up ? "text-foreground" : "text-alert"
                   }`}
                 >
                   {signed(c.delta)}

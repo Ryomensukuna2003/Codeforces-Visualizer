@@ -181,7 +181,7 @@ export default function SubmissionsPage() {
             <div
               className={cn(
                 "font-display text-stat font-bold tabular-nums",
-                s.accent ? "text-red-500" : "text-foreground"
+                s.accent ? "text-alert" : "text-foreground"
               )}
             >
               {s.value}
@@ -295,7 +295,7 @@ export default function SubmissionsPage() {
           <button
             type="button"
             onClick={reset}
-            className="px-5 py-3 text-meta text-red-500 transition-colors hover:bg-rowhover"
+            className="px-5 py-3 text-meta text-alert transition-colors hover:bg-rowhover"
           >
             Reset filters
           </button>
@@ -338,7 +338,7 @@ export default function SubmissionsPage() {
                 <span
                   className={cn(
                     "font-mono text-label font-semibold",
-                    ac ? "text-foreground" : "text-red-500"
+                    ac ? "text-foreground" : "text-alert"
                   )}
                 >
                   <span aria-hidden>{verdictShort(s.verdict)}</span>
