@@ -30,6 +30,7 @@ import {
   VERDICT_FILTERS,
   bytes,
   clock,
+  eyebrowFor,
   group,
   ratingText,
   shortDate,
@@ -47,6 +48,7 @@ import { cn } from "@/lib/utils";
 
 const PER_PAGE = 100;
 const ANY = "__any__";
+const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 export default function SubmissionsPage() {
   const { allSubmissionsData, isLoading } = useStore() as any;
@@ -145,7 +147,7 @@ export default function SubmissionsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="02 — Submission log"
+        eyebrow={eyebrowFor("/submissions")}
         title="All submissions"
         intro="Every submission this handle has made on Codeforces, filtered by verdict, rating, tag and language — with a tempo chart of practice volume over time and the last 60 outcomes at a glance. Useful for finding which topic your wrong answers actually cluster in."
         actions={
@@ -157,7 +159,7 @@ export default function SubmissionsPage() {
               type="button"
               onClick={exportCsv}
               disabled={!filtered.length}
-              className="border border-rule px-3 py-2 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40"
+              className="border border-rule px-3 py-2 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 max-md:min-h-[44px]"
             >
               Export CSV
             </button>
@@ -236,7 +238,7 @@ export default function SubmissionsPage() {
               onClick={() => change(setVerdict)(v)}
               aria-pressed={v === verdict}
               className={cn(
-                "px-3.5 py-3 font-mono text-meta transition-colors first:pl-5",
+                "px-3.5 py-3 font-mono text-meta transition-colors first:pl-5 max-md:min-h-[44px]",
                 v === verdict
                   ? "bg-foreground font-semibold text-background"
                   : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
@@ -247,11 +249,11 @@ export default function SubmissionsPage() {
           ))}
         </div>
 
-        <FilterCell>
+        <FilterCell className={stackedCell}>
           <RatingRange from={from} to={to} onFrom={change(setFrom)} onTo={change(setTo)} />
         </FilterCell>
 
-        <FilterCell label="tag">
+        <FilterCell label="tag" className={stackedCell}>
           <Select value={tag} onValueChange={change(setTag)}>
             <SelectTrigger className={cn(selectTrigger, "w-[130px]")} aria-label="Filter by tag">
               <SelectValue />
@@ -269,7 +271,7 @@ export default function SubmissionsPage() {
           </Select>
         </FilterCell>
 
-        <FilterCell label="language">
+        <FilterCell label="language" className={stackedCell}>
           <Select value={lang} onValueChange={change(setLang)}>
             <SelectTrigger
               className={cn(selectTrigger, "w-[150px]")}
@@ -295,7 +297,7 @@ export default function SubmissionsPage() {
           <button
             type="button"
             onClick={reset}
-            className="px-5 py-3 text-meta text-alert transition-colors hover:bg-rowhover"
+            className="px-5 py-3 text-meta text-alert transition-colors hover:bg-rowhover max-md:min-h-[44px]"
           >
             Reset filters
           </button>

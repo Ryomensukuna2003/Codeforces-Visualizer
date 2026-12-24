@@ -9,7 +9,7 @@ import type { Metadata } from "next";
  * server `layout.tsx` that calls this.
  *
  * Titles are written for the query, not for the nav: someone searching is
- * typing "codeforces rating graph", not "04 — Rated history".
+ * typing "codeforces rating graph", not "05 — Rated history".
  */
 
 export const SITE_URL =
@@ -50,6 +50,7 @@ export function pageMetadata({
 /** Every indexable route, in sidebar order — the sitemap reads this. */
 export const ROUTES = [
   { path: "/", priority: 1, changeFrequency: "daily" as const },
+  { path: "/progress", priority: 0.8, changeFrequency: "daily" as const },
   { path: "/submissions", priority: 0.8, changeFrequency: "daily" as const },
   { path: "/problems", priority: 0.8, changeFrequency: "weekly" as const },
   { path: "/rating_change", priority: 0.8, changeFrequency: "daily" as const },

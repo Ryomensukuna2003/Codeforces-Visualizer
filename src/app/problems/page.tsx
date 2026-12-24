@@ -21,7 +21,7 @@ import {
   rowClass,
 } from "@/components/dossier/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
-import { group, ladderWindow, ratingText, rungBarHeight, wallFor } from "@/lib/dossier";
+import { eyebrowFor, group, ladderWindow, ratingText, rungBarHeight, wallFor } from "@/lib/dossier";
 import { TTL, getJson } from "@/lib/api-cache";
 import { isRecommended, rungCoverage, solvedKeys, weakTags } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -184,7 +184,7 @@ export default function ProblemsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="03 — Problem ladder"
+        eyebrow={eyebrowFor("/problems")}
         title="Problems"
         intro="A ladder of every Codeforces rating band, showing how many problems you have solved out of how many exist at each step — so you can see the exact difficulty where your coverage thins out, and pick unsolved problems in your weakest tags to close it."
         actions={

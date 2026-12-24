@@ -203,10 +203,16 @@ export function longDate(seconds: number): string {
 /** The numbered sidebar — also the source of each page's eyebrow. */
 export const NAV = [
   { num: "01", label: "Overview", href: "/", eyebrow: "Codeforces dossier" },
-  { num: "02", label: "Submissions", href: "/submissions", eyebrow: "Submission log" },
-  { num: "03", label: "Problems", href: "/problems", eyebrow: "Problem ladder" },
-  { num: "04", label: "Rating change", href: "/rating_change", eyebrow: "Rated history" },
-  { num: "05", label: "Timeline", href: "/analysis", eyebrow: "Contest post-mortem" },
-  { num: "06", label: "Blogs", href: "/blogs", eyebrow: "Community" },
-  { num: "07", label: "Feedback", href: "/feedback", eyebrow: "Feedback" },
+  { num: "02", label: "Progress", href: "/progress", eyebrow: "Change over time" },
+  { num: "03", label: "Submissions", href: "/submissions", eyebrow: "Submission log" },
+  { num: "04", label: "Problems", href: "/problems", eyebrow: "Problem ladder" },
+  { num: "05", label: "Rating change", href: "/rating_change", eyebrow: "Rated history" },
+  { num: "06", label: "Timeline", href: "/analysis", eyebrow: "Contest post-mortem" },
+  { num: "07", label: "Blogs", href: "/blogs", eyebrow: "Community" },
+  { num: "08", label: "Feedback", href: "/feedback", eyebrow: "Feedback" },
 ] as const;
+
+export function eyebrowFor(href: string): string {
+  const item = NAV.find((n) => n.href === href);
+  return item ? `${item.num} — ${item.eyebrow}` : "";
+}

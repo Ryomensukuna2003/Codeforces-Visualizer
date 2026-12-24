@@ -10,7 +10,7 @@ import {
   RATING_MAX,
   type FeedbackCategory,
 } from "@/lib/feedback";
-import { group } from "@/lib/dossier";
+import { eyebrowFor, group } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -87,7 +87,7 @@ export default function FeedbackPage() {
     return (
       <>
         <PageHeader
-          eyebrow="07 — Feedback"
+          eyebrow={eyebrowFor("/feedback")}
           title="Noted"
           actions={
             <button
@@ -115,7 +115,7 @@ export default function FeedbackPage() {
   return (
     <>
       <PageHeader
-        eyebrow="07 — Feedback"
+        eyebrow={eyebrowFor("/feedback")}
         title="What should change?"
         actions={
           count !== null ? (
