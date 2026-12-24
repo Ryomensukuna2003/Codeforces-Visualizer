@@ -188,9 +188,13 @@ export function axisTick(seconds: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+const NUMBER_FORMAT = new Intl.NumberFormat("en-US");
+const SHORT_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+
 /** Thin-space grouping, matching the prototypes' `1 284` / `3 900KB`. */
 export function group(n: number): string {
-  return n.toLocaleString("en-US").replace(/,/g, " ");
+  return NUMBER_FORMAT.format(n).replace(/,/g, " ");
 }
 
 /** Memory as a human unit — `393 000KB` wrapped its column and read as noise. */
@@ -207,18 +211,11 @@ export function signed(n: number): string {
 }
 
 export function shortDate(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
+  return SHORT_DATE.format(new Date(seconds * 1000));
 }
 
 export function longDate(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return LONG_DATE.format(new Date(seconds * 1000));
 }
 
 /** The numbered sidebar — also the source of each page's eyebrow. */
