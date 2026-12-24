@@ -393,10 +393,13 @@ export function FilterCell({
   label,
   children,
   className,
+  stacked,
 }: {
   label?: string;
   children: React.ReactNode;
   className?: string;
+  /** Under `sm` the cell takes its own full-width row. */
+  stacked?: boolean;
 }) {
   return (
     <div
@@ -408,7 +411,9 @@ export function FilterCell({
         // `field-cell` moves the focus underline onto this box, so it spans the
         // whole cell rather than just the control sitting in its padding.
         "field-cell flex items-stretch gap-2 pl-4 pr-4 text-meta text-muted-foreground",
-        "border-l border-hair first:border-l-0 first:pl-5",
+        "border-l border-hair first:border-l-0 first:pl-5 max-md:min-h-[44px]",
+        stacked &&
+          "max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5",
         className
       )}
     >
@@ -434,7 +439,7 @@ export function RatingRange({
   // own rules, so it reads as a cell in the strip rather than a chip inside it.
   // The side hairlines are what say "you can type here".
   const field =
-    "w-[76px] self-stretch border-x border-field bg-transparent px-2 text-center font-mono text-meta tabular-nums text-foreground focus:border-x-muted-foreground";
+    "w-[76px] self-stretch max-md:min-h-[44px] border-x border-field bg-transparent px-2 text-center font-mono text-meta tabular-nums text-foreground focus:border-x-muted-foreground";
   return (
     <>
       <span className="flex items-center text-faint">rating</span>
