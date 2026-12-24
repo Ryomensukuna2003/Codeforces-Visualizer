@@ -167,6 +167,27 @@ export function hourClock(seconds: number): string {
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 }
 
+/** Seconds -> `45s`, `4m 28s`, `1h 30m`: the one duration format for prose, cells and strips. */
+export function duration(seconds: number): string {
+  const total = Math.round(Math.abs(seconds));
+  const sign = seconds < 0 && total > 0 ? "−" : "";
+  if (total < 60) return `${sign}${total}s`;
+  if (total < 3600) {
+    return `${sign}${Math.floor(total / 60)}m ${String(total % 60).padStart(2, "0")}s`;
+  }
+  return `${sign}${Math.floor(total / 3600)}h ${String(Math.floor((total % 3600) / 60)).padStart(2, "0")}m`;
+}
+
+/** Seconds -> an axis label on a 15-minute grid: `0`, `45m`, `1h 30m`, `3h`. */
+export function axisTick(seconds: number): string {
+  const minutes = Math.max(0, Math.round(seconds / 60));
+  if (minutes === 0) return "0";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
 /** Thin-space grouping, matching the prototypes' `1 284` / `3 900KB`. */
 export function group(n: number): string {
   return n.toLocaleString("en-US").replace(/,/g, " ");
@@ -218,8 +239,27 @@ export function eyebrowFor(href: string): string {
 }
 
 /** What a page says when the store holds a failed load in place of data. */
-export function loadFailureText(error: string): string {
-  return error === "Username is not Valid"
-    ? "Codeforces has no user by that name. Check the spelling, then try another handle from the sidebar."
-    : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute.";
+export function loadFailureText(error: string, handle?: string | null): string {
+  if (error !== "Username is not Valid") {
+    return "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute.";
+  }
+  return handle
+    ? `Codeforces has no user named ${handle}. Check the spelling.`
+    : "Codeforces has no user by that name. Check the spelling.";
+}
+
+/**
+ * `href` with `?handle=` set to the handle on screen. Other parameters and the
+ * fragment stay; an existing `handle` is replaced in place. No handle, no change.
+ */
+export function withHandle(href: string, handle?: string | null): string {
+  if (!handle) return href;
+  const hashAt = href.indexOf("#");
+  const hash = hashAt === -1 ? "" : href.slice(hashAt);
+  const rest = hashAt === -1 ? href : href.slice(0, hashAt);
+  const queryAt = rest.indexOf("?");
+  const path = queryAt === -1 ? rest : rest.slice(0, queryAt);
+  const params = new URLSearchParams(queryAt === -1 ? "" : rest.slice(queryAt + 1));
+  params.set("handle", handle);
+  return `${path}?${params.toString()}${hash}`;
 }
