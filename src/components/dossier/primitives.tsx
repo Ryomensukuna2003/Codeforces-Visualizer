@@ -517,6 +517,36 @@ function NoHandle() {
   );
 }
 
+export function DataFailed({
+  error,
+  handle,
+  onRetry,
+  onChangeHandle,
+}: {
+  error: string;
+  handle: string;
+  onRetry: () => void;
+  onChangeHandle: () => void;
+}) {
+  const badHandle = error === "Username is not Valid";
+  return (
+    <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
+      <p className="max-w-[62ch]">
+        {badHandle
+          ? `Codeforces has no user named ${handle}. Check the spelling.`
+          : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute."}
+      </p>
+      <button
+        type="button"
+        onClick={badHandle ? onChangeHandle : onRetry}
+        className={cn(actionButton, "mt-4")}
+      >
+        {badHandle ? "Change handle" : "Try again"}
+      </button>
+    </div>
+  );
+}
+
 export function Notice({
   children,
   action,
