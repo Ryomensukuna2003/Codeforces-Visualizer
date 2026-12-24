@@ -133,55 +133,55 @@ export function DossierSidebar() {
       </button>
 
       <div className="relative">
-      <nav
-        ref={navRef}
-        aria-label="Sections"
-        className="flex flex-row overflow-x-auto max-md:pr-9 md:flex-col md:overflow-visible"
-      >
-        {NAV.map((item) => {
-          const active =
-            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",
-                "border-l-2 hover:bg-rowhover hover:text-foreground",
-                active
-                  ? "border-l-red-500 bg-rowhover text-foreground"
-                  : "border-l-transparent text-muted-foreground"
-              )}
-            >
-              <span className="font-mono text-label tabular-nums text-faint">{item.num}</span>
-              <span className="whitespace-nowrap text-meta">{item.label}</span>
-            </Link>
-          );
-        })}
-        <Link
-          href="/compare"
-          aria-current={pathname.startsWith("/compare") ? "page" : undefined}
+        <nav
+          ref={navRef}
+          aria-label="Sections"
+          className="flex flex-row overflow-x-auto max-md:pr-9 md:flex-col md:overflow-visible"
+        >
+          {NAV.map((item) => {
+            const active =
+              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",
+                  "border-l-2 hover:bg-rowhover hover:text-foreground",
+                  active
+                    ? "border-l-red-500 bg-rowhover text-foreground"
+                    : "border-l-transparent text-muted-foreground"
+                )}
+              >
+                <span className="font-mono text-label tabular-nums text-faint">{item.num}</span>
+                <span className="whitespace-nowrap text-meta">{item.label}</span>
+              </Link>
+            );
+          })}
+          <Link
+            href="/compare"
+            aria-current={pathname.startsWith("/compare") ? "page" : undefined}
+            className={cn(
+              "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:hidden",
+              "border-l-2 hover:bg-rowhover hover:text-foreground",
+              pathname.startsWith("/compare")
+                ? "border-l-red-500 bg-rowhover text-foreground"
+                : "border-l-transparent text-muted-foreground"
+            )}
+          >
+            <span className="whitespace-nowrap text-meta">Compare</span>
+          </Link>
+        </nav>
+        <span
+          aria-hidden
           className={cn(
-            "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:hidden",
-            "border-l-2 hover:bg-rowhover hover:text-foreground",
-            pathname.startsWith("/compare")
-              ? "border-l-red-500 bg-rowhover text-foreground"
-              : "border-l-transparent text-muted-foreground"
+            "pointer-events-none absolute inset-y-0 right-0 flex w-9 items-center justify-center border-l border-rule bg-card text-meta text-muted-foreground md:hidden",
+            moreRight ? "opacity-100" : "opacity-0"
           )}
         >
-          <span className="whitespace-nowrap text-meta">Compare</span>
-        </Link>
-      </nav>
-      <span
-        aria-hidden
-        className={cn(
-          "pointer-events-none absolute inset-y-0 right-0 flex w-9 items-center justify-center border-l border-rule bg-card text-meta text-muted-foreground md:hidden",
-          moreRight ? "opacity-100" : "opacity-0"
-        )}
-      >
-        ›
-      </span>
+          ›
+        </span>
       </div>
 
       <div className="hidden min-h-5 flex-1 md:block" />
