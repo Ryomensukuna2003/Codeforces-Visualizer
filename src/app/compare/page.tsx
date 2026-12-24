@@ -168,6 +168,8 @@ export default function ComparePage() {
     [you, rival]
   );
 
+  const gapPeak = useMemo(() => Math.max(1, ...gaps.map((g) => Math.abs(g.gap))), [gaps]);
+
   const solved = useMemo(
     () => ({
       you: you ? solvedProblems(you.subs) : new Map(),
@@ -370,10 +372,28 @@ export default function ComparePage() {
               <FigCaption aside={`${signed(gaps[gaps.length - 1].gap)} today`}>
                 Rating gap, carried forward between contests
               </FigCaption>
-              <DeltaRow
-                data={gaps.map((g) => ({ label: shortDate(g.t), delta: g.gap }))}
-                height={140}
-              />
+              <div
+                role="img"
+                aria-label={`Rating gap after each of ${gaps.length} contests. Largest lead ${signed(
+                  Math.max(...gaps.map((g) => g.gap))
+                )}, largest deficit ${signed(Math.min(...gaps.map((g) => g.gap)))}, today ${signed(
+                  gaps[gaps.length - 1].gap
+                )}.`}
+                className="relative"
+              >
+                <DeltaRow
+                  data={gaps.map((g) => ({ label: shortDate(g.t), delta: g.gap }))}
+                  height={140}
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-5 flex flex-col justify-between py-1 text-label text-faint"
+                >
+                  <span>{signed(gapPeak)}</span>
+                  <span>0</span>
+                  <span>{signed(-gapPeak)}</span>
+                </div>
+              </div>
             </div>
           ) : null}
 
@@ -381,7 +401,11 @@ export default function ComparePage() {
           <div className="flex flex-wrap items-stretch border-b border-rule">
             <FigCaption
               className="flex-1 border-b-0"
-              aside={record.met > 20 ? `showing 20 of ${group(record.met)}` : undefined}
+              aside={
+                record.met > 20
+                  ? `margin = worse rank ÷ better rank · showing 20 of ${group(record.met)}`
+                  : "margin = worse rank ÷ better rank"
+              }
             >
               Contests you both entered
             </FigCaption>
@@ -394,15 +418,17 @@ export default function ComparePage() {
 
           {record.met ? (
             <>
-              <THead>
-                <TH first>Contest</TH>
-                <TH className="w-[96px]">You</TH>
-                <TH className="w-[96px]">Them</TH>
-                <TH className="w-[120px] sm:w-[160px]">Margin</TH>
-              </THead>
-              {contestRows.map((c) => (
-                <ContestRow key={c.contestId} c={c} />
-              ))}
+              <Table label="Contests you both entered">
+                <THead>
+                  <TH first className="max-sm:hidden">Contest</TH>
+                  <TH className="w-[96px] max-sm:hidden">You</TH>
+                  <TH className="w-[96px] max-sm:hidden">Them</TH>
+                  <TH className="w-[160px] max-sm:hidden">Margin</TH>
+                </THead>
+                {contestRows.map((c) => (
+                  <ContestRow key={c.contestId} c={c} />
+                ))}
+              </Table>
             </>
           ) : (
             <Notice>These two have never been in the same rated contest.</Notice>
@@ -412,18 +438,20 @@ export default function ComparePage() {
           {ledger.length >= 3 ? (
             <>
               <FigCaption aside="problems only one of you has solved">By topic</FigCaption>
-              <THead>
-                <TH first>Tag</TH>
-                <TH className="w-[86px]">Only you</TH>
-                <TH className="w-[110px] sm:w-[160px]">
-                  <span className="sr-only">Balance</span>
-                </TH>
-                <TH className="w-[96px]">Only them</TH>
-                <TH className="hidden w-[70px] sm:flex">Both</TH>
-              </THead>
-              {ledger.map((r) => (
-                <TagRow key={r.tag} row={r} />
-              ))}
+              <Table label="Problems only one of you has solved, by topic">
+                <THead>
+                  <TH first>Tag</TH>
+                  <TH className="w-[64px] text-center sm:w-[86px]">Only you</TH>
+                  <TH className="hidden w-[160px] sm:flex">
+                    <span className="sr-only">Balance</span>
+                  </TH>
+                  <TH className="w-[64px] text-center sm:w-[96px]">Only them</TH>
+                  <TH className="hidden w-[70px] sm:flex">Both</TH>
+                </THead>
+                {ledger.map((r) => (
+                  <TagRow key={r.tag} row={r} />
+                ))}
+              </Table>
             </>
           ) : null}
 
@@ -462,7 +490,6 @@ export default function ComparePage() {
               {visible.map((p) => (
                 <Link
                   key={p.key}
-                  role="row"
                   href={
                     p.contestId && p.index
                       ? `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`
@@ -508,40 +535,53 @@ export default function ComparePage() {
 function ContestRow({ c }: { c: SharedContest }) {
   const won = c.outcome === 1;
   const drawn = c.outcome === 0;
-  // Reads out from the centre: right when you won, left when you lost. Log-scaled
-  // and capped, so one 64x blowout does not pin every other row to a stub.
-  const width = Math.min(50, (Math.log2(c.margin) / 6) * 50);
+  // log10 over four decades: 264x fills about 60 % and 4601x about 92 % of the half track.
+  const width = Math.min(1, Math.log10(c.margin) / 4) * 50;
 
   return (
     <Link
       href={`https://codeforces.com/contest/${c.contestId}`}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn(rowClass, !won && !drawn && "bg-flag")}
+      className={cn(
+        rowClass,
+        "max-sm:grid max-sm:grid-cols-[1fr_auto_auto_auto] max-sm:gap-x-3 max-sm:px-5 max-sm:py-3",
+        !won && !drawn && "bg-flag"
+      )}
     >
-      <TD first className="min-w-0 flex-col items-start justify-center py-3">
-        <span className="w-full truncate text-body text-foreground">{c.contestName}</span>
-        <span className="mt-[5px] text-label text-faint">
+      <TD
+        first
+        className="min-w-0 flex-col items-start justify-center py-3 max-sm:col-span-4 max-sm:px-0 max-sm:py-0"
+      >
+        <span className="w-full text-body text-foreground max-sm:line-clamp-2 max-sm:whitespace-normal sm:truncate">
+          {c.contestName}
+        </span>
+        <span className="mt-[5px] text-label text-faint max-sm:hidden">
           {longDate(c.ratingUpdateTimeSeconds)}
         </span>
       </TD>
+      <TD className="justify-start px-0 text-label text-faint sm:hidden">
+        {longDate(c.ratingUpdateTimeSeconds)}
+      </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "font-mono text-meta tabular-nums max-sm:px-0 sm:w-[96px]",
           won ? "font-semibold text-foreground" : "text-muted-foreground"
         )}
       >
-        #{group(c.youRank)}
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">You</span>#
+        {group(c.youRank)}
       </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "font-mono text-meta tabular-nums max-sm:px-0 sm:w-[96px]",
           !won && !drawn ? "font-semibold text-alert" : "text-muted-foreground"
         )}
       >
-        #{group(c.rivalRank)}
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">Them</span>#
+        {group(c.rivalRank)}
       </TD>
-      <TD className="w-[120px] gap-3 sm:w-[160px]">
+      <TD className="gap-3 max-sm:px-0 sm:w-[160px]">
         <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
           {!drawn ? (
             <div
@@ -570,20 +610,20 @@ function TagRow({ row }: { row: TagLedgerRow }) {
   const behind = row.onlyTheirs > row.onlyYours;
 
   return (
-    <div className={cn(rowClass, "items-center")}>
+    <Row className="items-center">
       <TD first className="py-3">
         <span className="truncate text-body text-foreground">{row.tag}</span>
       </TD>
       <TD
         className={cn(
-          "w-[86px] font-mono text-meta tabular-nums",
+          "w-[64px] font-mono text-meta tabular-nums sm:w-[86px]",
           behind ? "text-muted-foreground" : "text-foreground"
         )}
       >
         {group(row.onlyYours)}
       </TD>
-      <TD className="w-[110px] sm:w-[160px]">
-        <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
+      <TD className="hidden w-[160px] sm:flex">
+        <div className="relative h-1.5 flex-1 bg-track">
           <div
             className="absolute inset-y-0 bg-muted-foreground"
             style={{ left: `${50 - yoursW}%`, width: `${yoursW}%` }}
@@ -592,14 +632,12 @@ function TagRow({ row }: { row: TagLedgerRow }) {
             className="absolute inset-y-0 bg-foreground"
             style={{ left: "50%", width: `${theirsW}%` }}
           />
-          {/* The axis the two sides diverge from — without it the pair reads as
-              one bar with an arbitrary seam. */}
           <div className="absolute -bottom-0.5 -top-0.5 left-1/2 w-px bg-rule" />
         </div>
       </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "w-[64px] font-mono text-meta tabular-nums sm:w-[96px]",
           behind ? "font-semibold text-foreground" : "text-muted-foreground"
         )}
       >
@@ -608,6 +646,6 @@ function TagRow({ row }: { row: TagLedgerRow }) {
       <TD className="hidden w-[70px] font-mono text-meta tabular-nums text-faint sm:flex">
         {group(row.both)}
       </TD>
-    </div>
+    </Row>
   );
 }
