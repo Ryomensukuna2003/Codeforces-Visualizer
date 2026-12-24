@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/Providers/theme-provider";
 import UsernamePopup from "../hooks/username-popup";
-import { Toaster } from "@/components/ui/toaster";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { displayFont, textFont } from "./fonts";
@@ -113,7 +112,6 @@ export default function RootLayout({
 
           <SpeedInsights />
           <Analytics />
-          <Toaster />
         </ThemeProvider>
       </body>
     </html>

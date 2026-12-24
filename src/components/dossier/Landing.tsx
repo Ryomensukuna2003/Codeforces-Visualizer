@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FloatingLabelInput } from "@/components/ui/floating-label-input";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric } from "@/components/Providers/fetchAPI";
+import { HANDLE_RE } from "@/lib/analytics";
 import { NAV } from "@/lib/dossier";
 import { Label } from "./primitives";
 
@@ -23,19 +24,32 @@ import { Label } from "./primitives";
  * rather than a different kind of page.
  */
 const EXAMPLES = ["tourist", "Benq"];
+const HANDLE_ERROR =
+  "A handle has letters, digits, underscore, dot or hyphen, 24 characters at most.";
 
 export function Landing() {
   const { setUsername } = useUsernameStore() as unknown as {
     setUsername: (username: string) => void;
   };
   const [handle, setHandle] = React.useState("");
+  const [error, setError] = React.useState("");
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
+  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const next = handle.trim();
+    if (!next) return;
+    if (!HANDLE_RE.test(next)) {
+      setError(HANDLE_ERROR);
+      return;
+    }
     // `setUsername` writes the handle into the URL and `DossierShell` fetches on
     // the change, so there is nothing else to kick off here.
-    if (next) setUsername(next);
+    setUsername(next);
   };
 
   return (
@@ -44,22 +58,14 @@ export function Landing() {
         Codeforces dossier
       </Label>
 
-      <h1 className="max-w-[18ch] font-display text-title font-bold leading-none text-foreground sm:text-display">
+      <h1 className="max-w-[18ch] font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance] sm:text-display">
         Read your Codeforces record.
       </h1>
 
-      {/* The one accent rule on the page. Structural, not decorative: it marks
-          the lead the way the verdict block on `/` is marked. */}
-      <p className="mt-6 max-w-[62ch] border-l-2 border-primary pl-4 text-lead text-muted-foreground">
-        Type a handle and this reads that account&apos;s public history from the
-        Codeforces API — the rating curve against the rank bands, every
-        submission by verdict and tag, coverage at each difficulty, and where any
-        individual round went wrong.
-      </p>
-
-      <form onSubmit={submit} className="mt-10 max-w-[420px]">
+      <form onSubmit={submit} className="mt-6 max-w-[420px]">
         <FloatingLabelInput
           id="landing-handle"
+          ref={inputRef}
           label="Handle"
           className="block caret-primary max-md:min-h-[44px]"
           style={{ caretShape: "block" } as React.CSSProperties}
@@ -68,8 +74,18 @@ export function Landing() {
           autoCapitalize="off"
           spellCheck={false}
           value={handle}
-          onChange={(e) => setHandle(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "landing-handle-error" : undefined}
+          onChange={(e) => {
+            setHandle(e.target.value);
+            setError("");
+          }}
         />
+        {error ? (
+          <p id="landing-handle-error" role="alert" className="mt-3 text-meta text-alert">
+            {error}
+          </p>
+        ) : null}
         <Button
           type="submit"
           className="mt-5 w-full bg-primary text-primary-foreground max-md:min-h-[44px] sm:w-auto"
@@ -98,9 +114,30 @@ export function Landing() {
         </p>
       </form>
 
+      <p className="mt-8 max-w-[62ch] text-body text-muted-foreground">
+        Type a handle. The page reads that account&apos;s public history from the
+        Codeforces API and says what changed, what is weak and what to solve next.
+      </p>
+
+      <div className="mt-8 max-w-[62ch]">
+        <Label caps className="mb-3 block font-display">
+          Sample verdict
+        </Label>
+        <div className="border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
+          <p className="text-lead text-foreground [text-wrap:pretty]">
+            Rated 1201, peak 1471. Down 89 in the last 30 days over 6 contests. 17
+            new problems solved. Weakest topic: hashing, 0 of 4 accepted.
+          </p>
+        </div>
+        <p className="mt-3 text-meta text-faint">
+          Every dossier starts with a verdict like this one, built from the
+          account&apos;s own numbers.
+        </p>
+      </div>
+
       {/* The same seven the sidebar numbers, in the same order, for the same
           reason: it is a fixed sequence people learn positionally. */}
-      <div className="mt-14 border-t border-rule">
+      <div className="mt-10 border-t border-rule">
         <Label caps className="mb-0 block pt-6 font-display">
           What is inside
         </Label>

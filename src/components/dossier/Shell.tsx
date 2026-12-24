@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 import { DossierSidebar } from "./Sidebar";
@@ -31,6 +32,15 @@ export function DossierShell({ children }: { children: React.ReactNode }) {
       fetchData(username);
     }
   }, [username, userInfoData, isLoading, fetchData]);
+
+  const pathname = usePathname();
+  React.useEffect(() => {
+    if (!username || pathname.startsWith("/u/")) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("handle") === username) return;
+    url.searchParams.set("handle", username);
+    window.history.replaceState(window.history.state, "", url);
+  }, [pathname, username]);
 
   return (
     <div className="flex min-h-screen flex-col bg-card md:flex-row">

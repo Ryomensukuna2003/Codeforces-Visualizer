@@ -4,8 +4,8 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { StatStrip, type Stat } from "./primitives";
 import { useVisitBaseline } from "./useVisitBaseline";
-import { NotePlaceholder, StatValuePlaceholder, SINCE_CAPTION } from "../skeleton-components";
-import { firstSolves, weekCounts, windowStats, type ProgressRating, type ProgressSubmission } from "@/lib/progress";
+import { Bar, NotePlaceholder, StatValuePlaceholder, SINCE_CAPTION } from "../skeleton-components";
+import { aboveNote, firstSolves, weekCounts, windowStart, windowStats, type ProgressRating, type ProgressSubmission } from "@/lib/progress";
 import { group, longDate, shortDate, signed } from "@/lib/dossier";
 import { reachFloor } from "@/lib/utils";
 
@@ -44,6 +44,7 @@ export function SinceStrip({
   subs,
   ratings,
   nowMs,
+  failed = false,
 }: {
   handle: string;
   /** The profile's rating; 0 when unrated. Sets the "above" pivot. */
@@ -53,11 +54,13 @@ export function SinceStrip({
   /** Null until the rating history has been read. */
   ratings: ProgressRating[] | null;
   nowMs: number | null;
+  /** The submission list did not load; its cells show a dash instead of a placeholder. */
+  failed?: boolean;
 }) {
   const baseline = useVisitBaseline(handle);
   const nowSec = Math.floor((nowMs ?? Date.now()) / 1000);
   const pivot = reachFloor(rating);
-  const thirty = nowSec - 30 * DAY;
+  const thirty = windowStart(nowSec, 30);
 
   const baseSec = baseline.status === "ready" ? baseline.baselineSec : null;
   const hasBase = baseSec !== null;
@@ -92,6 +95,7 @@ export function SinceStrip({
     aside = `Nothing new since ${dateOf(baseSec)}.`;
   }
 
+  const captionPending = !subs && !failed;
   const cells: Stat[] = [];
   if (!ratings) {
     cells.push({ label: "Rating", value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
@@ -109,14 +113,18 @@ export function SinceStrip({
   }
 
   if (!subs || !week) {
-    for (const label of ["Solved", "Hardest", "This week"]) {
-      cells.push({ label, value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
+    for (const label of ["New solves", "Hardest", "This week"]) {
+      cells.push(
+        failed
+          ? { label, value: "—", note: note("did not load") }
+          : { label, value: <StatValuePlaceholder />, note: <NotePlaceholder /> }
+      );
     }
   } else {
     cells.push({
-      label: "Solved",
+      label: "New solves",
       value: stats.solved > 0 ? `+${group(stats.solved)}` : "0",
-      note: note(stats.solved > 0 ? `${stats.solvedAbove} above ${pivot}` : "nothing new"),
+      note: note(aboveNote(stats.solved, stats.rated, stats.solvedAbove, pivot)),
     });
     cells.push({
       label: "Hardest",
@@ -124,6 +132,8 @@ export function SinceStrip({
       note: note(
         stats.hardest?.rating !== undefined
           ? `${stats.hardest.contestId ?? ""}${stats.hardest.index ?? ""}`
+          : stats.solved > 0 && stats.rated === 0
+          ? "ratings not published yet"
           : "no rated solve"
       ),
     });
@@ -137,15 +147,19 @@ export function SinceStrip({
   return (
     <section aria-label={since ? "Changes since your last visit" : "Changes in the last 30 days"}>
       <div className={SINCE_CAPTION}>
-        <span className="text-meta font-medium text-muted-foreground">{title}</span>
+        {captionPending ? (
+          <Bar className="h-3 w-32" />
+        ) : (
+          <span className="text-meta font-medium text-muted-foreground">{title}</span>
+        )}
         <Link
           href="/progress"
-          className="justify-self-end text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-sm:-my-2.5 max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center sm:order-3"
+          className="justify-self-end text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-md:-my-2.5 max-md:inline-flex max-md:min-h-[44px] max-md:items-center sm:order-3"
         >
           Progress by month
         </Link>
         <span className="col-span-2 min-w-0 truncate text-meta text-faint sm:order-2 sm:col-span-1 sm:flex-1">
-          {aside}
+          {captionPending ? <Bar className="h-3 w-48" /> : aside}
         </span>
       </div>
       <StatStrip items={cells} />

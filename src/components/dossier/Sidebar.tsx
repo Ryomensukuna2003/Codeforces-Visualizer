@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRightLeft } from "lucide-react";
 import { ModeToggle, ThemeRow } from "@/components/ui/toggle";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
-import { NAV } from "@/lib/dossier";
+import { NAV, withHandle } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
+import { ScrollStrip } from "./ScrollStrip";
 
 /**
  * The permanent numbered sidebar — 196px, full height, on every route.
@@ -28,31 +29,19 @@ export function DossierSidebar() {
   };
   const { userInfoData } = useStore() as unknown as { userInfoData: any };
   const rating = userInfoData?.result?.[0]?.rating;
-  const navRef = useRef<HTMLElement>(null);
-  const [moreRight, setMoreRight] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const sync = () =>
-      setMoreRight(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
-    if (window.matchMedia("(max-width: 767px)").matches) {
-      const link = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (link) {
-        nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
-      }
+    if (!window.matchMedia("(max-width: 767px)").matches) return;
+    const nav = rootRef.current?.querySelector<HTMLElement>("nav");
+    const link = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && link) {
+      nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
     }
-    sync();
-    nav.addEventListener("scroll", sync, { passive: true });
-    window.addEventListener("resize", sync);
-    return () => {
-      nav.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
-    };
   }, [pathname]);
 
   return (
-    <div className="relative flex min-h-full w-full flex-col bg-card md:w-[196px]">
+    <div ref={rootRef} className="relative flex min-h-full w-full flex-col bg-card md:w-[196px]">
       <div className="absolute bottom-0 right-0 top-0 z-[2] hidden w-px bg-rule md:block" />
 
       {/* Top bar — one row on mobile, wordmark block on desktop */}
@@ -109,8 +98,8 @@ export function DossierSidebar() {
             fixed on the filter rows. Now it shares the header's full height and
             divides from the wordmark with one rule, so the two read as adjacent
             cells of one strip. */}
-        <div className="flex shrink-0 items-stretch border-l border-hair md:border-rule">
-          <ModeToggle className="h-full w-12 rounded-none border-0 bg-transparent md:w-[52px]" />
+        <div className="flex shrink-0 items-stretch border-l border-hair md:hidden">
+          <ModeToggle className="h-full w-12 rounded-none border-0 bg-transparent" />
         </div>
       </div>
 
@@ -132,19 +121,18 @@ export function DossierSidebar() {
         </div>
       </button>
 
-      <div className="relative">
-        <nav
-          ref={navRef}
-          aria-label="Sections"
-          className="flex flex-row overflow-x-auto max-md:pr-9 md:flex-col md:overflow-visible"
-        >
+      <ScrollStrip
+        as="nav"
+        aria-label="Sections"
+        stripClassName="flex flex-row max-md:pr-9 md:flex-col md:overflow-visible"
+      >
           {NAV.map((item) => {
             const active =
               item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={withHandle(item.href, username)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",
@@ -160,7 +148,7 @@ export function DossierSidebar() {
             );
           })}
           <Link
-            href="/compare"
+            href={withHandle("/compare", username)}
             aria-current={pathname.startsWith("/compare") ? "page" : undefined}
             className={cn(
               "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:hidden",
@@ -172,24 +160,14 @@ export function DossierSidebar() {
           >
             <span className="whitespace-nowrap text-meta">Compare</span>
           </Link>
-        </nav>
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 flex w-9 items-center justify-center border-l border-rule bg-card text-meta text-muted-foreground md:hidden",
-            moreRight ? "opacity-100" : "opacity-0"
-          )}
-        >
-          ›
-        </span>
-      </div>
+      </ScrollStrip>
 
       <div className="hidden min-h-5 flex-1 md:block" />
 
       <ThemeRow className="max-md:hidden" />
 
       <Link
-        href="/compare"
+        href={withHandle("/compare", username)}
         className="hidden border-t border-rule px-[18px] py-4 transition-colors hover:bg-rowhover md:block"
       >
         <Label className="mb-2.5 block">Compare</Label>
