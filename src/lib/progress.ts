@@ -26,7 +26,7 @@ export type ProgressRating = {
   ratingUpdateTimeSeconds: number;
 };
 
-type FirstSolve = {
+export type FirstSolve = {
   key: string;
   at: number;
   rating?: number;
@@ -116,7 +116,7 @@ export function deltaSince(
   return { from, to: last.newRating, delta: last.newRating - from, firstOnly };
 }
 
-type WindowStats = {
+export type WindowStats = {
   solved: number;
   solvedAbove: number;
   /** Solves that have a rating. `solved - rated` have none yet. */
@@ -374,7 +374,7 @@ export function byRating(solves: FirstSolve[], pivot: number): ByRating {
   };
 }
 
-type Streaks = {
+export type Streaks = {
   current: number;
   /** The current run ends today. False when it ends yesterday or `current` is 0. */
   currentEndsToday: boolean;
