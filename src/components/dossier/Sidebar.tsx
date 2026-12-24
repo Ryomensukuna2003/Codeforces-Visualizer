@@ -109,8 +109,8 @@ export function DossierSidebar() {
             fixed on the filter rows. Now it shares the header's full height and
             divides from the wordmark with one rule, so the two read as adjacent
             cells of one strip. */}
-        <div className="flex shrink-0 items-stretch border-l border-hair md:border-rule">
-          <ModeToggle className="h-full w-12 rounded-none border-0 bg-transparent md:w-[52px]" />
+        <div className="flex shrink-0 items-stretch border-l border-hair md:hidden">
+          <ModeToggle className="h-full w-12 rounded-none border-0 bg-transparent" />
         </div>
       </div>
 
