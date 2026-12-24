@@ -87,7 +87,7 @@ export const useStore = create(
         // are stored even when this run has ended or been replaced.
         getJson("https://codeforces.com/api/recentActions?maxCount=100", TTL.feed, force).then(
           (recentBlogs) => set({ recentBlogs }),
-          () => current() && set({ recentBlogs: null })
+          () => {}
         );
 
         // Each answer is stored as it lands, so a page can draw the profile and

@@ -295,7 +295,7 @@ const last30 = (allRating: any) =>
   deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600);
 
 const netDelta = (d: ReturnType<typeof last30>) =>
-  !d || (d.first && d.count === 1) ? null : d.delta;
+  !d || d.firstOnly ? null : d.delta;
 
 export type TagRate = { tag: string; ac: number; attempts: number; rate: number };
 

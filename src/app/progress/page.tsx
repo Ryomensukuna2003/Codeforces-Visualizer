@@ -259,7 +259,7 @@ export default function ProgressPage() {
     {
       label: "Rating",
       value:
-        win.ratingDelta === null || (win.ratingFirstOnly)
+        win.ratingDelta === null || win.ratingFirstOnly
           ? "—"
           : signed(win.ratingDelta),
       note:

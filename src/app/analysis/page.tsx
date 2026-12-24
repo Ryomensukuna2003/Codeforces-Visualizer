@@ -332,7 +332,7 @@ export default function AnalysisPage() {
         )}
       </div>
 
-      {typeof userInfoData === "string" ? (
+      {typeof userInfoData === "string" && !allSubmissionsData?.result ? (
         <Notice>{loadFailureText(userInfoData)}</Notice>
       ) : !selectedContest ? (
         <Notice>Pick any rated contest above to see where the round went.</Notice>

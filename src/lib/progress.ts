@@ -90,6 +90,8 @@ export type RatingDelta = {
   delta: number;
   /** The window holds the handle's first rated contest, whose `oldRating` is 0. */
   first: boolean;
+  /** That first contest is the only one in the window, so there is no "before". */
+  firstOnly: boolean;
   /** Rated contests in the window. */
   count: number;
 };
@@ -117,7 +119,8 @@ export function deltaSince(
   const last = inWindow[inWindow.length - 1];
   const first = firstOfWindow === all[0] && firstOfWindow.oldRating === 0;
   const from = first ? firstOfWindow.newRating : firstOfWindow.oldRating;
-  return { from, to: last.newRating, delta: last.newRating - from, first, count: inWindow.length };
+  const firstOnly = first && inWindow.length === 1;
+  return { from, to: last.newRating, delta: last.newRating - from, first, firstOnly, count: inWindow.length };
 }
 
 export type WindowStats = {
@@ -183,7 +186,7 @@ export function windowStats(
     ratingFrom: d ? d.from : null,
     ratingTo: d ? d.to : null,
     ratingDelta: d ? d.delta : null,
-    ratingFirstOnly: !!d && d.first && d.count === 1,
+    ratingFirstOnly: !!d && d.firstOnly,
     bestRank: ranks.length ? Math.min(...ranks) : null,
     activeDays: days.size,
     windowDays: Math.max(1, dayNumberOf(nowSec) - dayNumberOf(fromSec) + 1),

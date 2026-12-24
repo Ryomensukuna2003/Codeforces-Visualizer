@@ -73,8 +73,8 @@ const tl = (t) => t * 86400;
   assert.equal(deltaSince([], 0), null, "empty history");
   assert.equal(deltaSince(undefined, 0), null);
 
-  assert.deepEqual(deltaSince(history, tl(15)), { from: 1550, to: 1600, delta: 50, first: false, count: 2 });
-  assert.deepEqual(deltaSince(history, tl(30)), { from: 1520, to: 1600, delta: 80, first: false, count: 1 });
+  assert.deepEqual(deltaSince(history, tl(15)), { from: 1550, to: 1600, delta: 50, first: false, firstOnly: false, count: 2 });
+  assert.deepEqual(deltaSince(history, tl(30)), { from: 1520, to: 1600, delta: 80, first: false, firstOnly: false, count: 1 });
   // Inclusive start: a contest exactly at fromSec is in, one second later is out.
   assert.equal(deltaSince(history, tl(20)).count, 2);
   assert.equal(deltaSince(history, tl(20) + 1).count, 1);
@@ -97,14 +97,14 @@ const tl = (t) => t * 86400;
 {
   // First rated contest: oldRating 0 is not a starting rating.
   const history = [contest(tl(100), 0, 364), contest(tl(110), 364, 594)];
-  assert.deepEqual(deltaSince(history, tl(95)), { from: 364, to: 594, delta: 230, first: true, count: 2 });
-  assert.deepEqual(deltaSince(history, tl(100)), { from: 364, to: 594, delta: 230, first: true, count: 2 });
-  assert.deepEqual(deltaSince(history, tl(99), tl(105)), { from: 364, to: 364, delta: 0, first: true, count: 1 });
+  assert.deepEqual(deltaSince(history, tl(95)), { from: 364, to: 594, delta: 230, first: true, firstOnly: false, count: 2 });
+  assert.deepEqual(deltaSince(history, tl(100)), { from: 364, to: 594, delta: 230, first: true, firstOnly: false, count: 2 });
+  assert.deepEqual(deltaSince(history, tl(99), tl(105)), { from: 364, to: 364, delta: 0, first: true, firstOnly: true, count: 1 });
   // Later window: the first contest is not in it, so the normal rule applies.
-  assert.deepEqual(deltaSince(history, tl(105)), { from: 364, to: 594, delta: 230, first: false, count: 1 });
+  assert.deepEqual(deltaSince(history, tl(105)), { from: 364, to: 594, delta: 230, first: false, firstOnly: false, count: 1 });
   // A first contest with a real starting rating uses the normal rule.
   const old1500 = [contest(tl(100), 1500, 1560)];
-  assert.deepEqual(deltaSince(old1500, 0), { from: 1500, to: 1560, delta: 60, first: false, count: 1 });
+  assert.deepEqual(deltaSince(old1500, 0), { from: 1500, to: 1560, delta: 60, first: false, firstOnly: false, count: 1 });
 }
 
 // ---------- windowStats
