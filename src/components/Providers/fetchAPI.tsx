@@ -148,7 +148,8 @@ export const useStore = create(
           request.catch((error) => {
             console.error(`Failed to fetch ${key}:`, error);
             parts[key] = true;
-            if (current()) set({ partError: { ...parts } });
+            // Add only this failure: a retry may have cleared an earlier one.
+            if (current()) set({ partError: { ...get().partError, [key]: true } });
             return null;
           });
         const rating = part("rating", partRequest("rating", username, force));
