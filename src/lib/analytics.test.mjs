@@ -53,6 +53,8 @@ assert.equal(validateSnapshot(null).ok, false);
 assert.equal(isMetricName("coach:failed"), true);
 assert.equal(isMetricName("coach:quota"), true);
 assert.equal(isMetricName("anything:else"), false);
+assert.equal(isMetricName("compare:url"), true);
+assert.equal(isMetricName("error:view"), true);
 
 // The upsert key is a date with no time, or every reload writes a new row.
 const d = today(new Date("2026-08-30T15:47:00Z"));
