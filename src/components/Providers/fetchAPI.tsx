@@ -24,6 +24,19 @@ export const countMetric = (name: string) => postQuietly("/api/metric", { name }
 let latestRun = 0;
 let loadedHandle: string | null = null;
 
+const partRequest = (key: keyof PartError, username: string, force: boolean) =>
+  key === "rating"
+    ? cachedGet(`https://codeforces.com/api/user.rating?handle=${username}`, TTL.profile, force)
+    : key === "status"
+      ? cachedGet(
+          `https://codeforces.com/api/user.status?handle=${username}&from=1`,
+          TTL.profile,
+          force
+        )
+      : cachedGet("https://codeforces.com/api/contest.list?gym=false", TTL.contests, force);
+
+const PART_DATA = { rating: "allRating", status: "allSubmissionsData", contests: "contestData" } as const;
+
 /** The oldest cache stamp, or null when any part came from the network. */
 const asOf = (parts: (CachedResult<unknown> | null)[]): number | null => {
   const loaded = parts.filter((p): p is CachedResult<unknown> => p !== null);
@@ -32,12 +45,45 @@ const asOf = (parts: (CachedResult<unknown> | null)[]): number | null => {
 };
 
 export const useStore = create(
-  devtools((set) => ({
+  devtools((set, get: () => any) => ({
     userInfoData: null,
     /** Parts that failed while the profile loaded; the string in `userInfoData` means the profile failed. */
     partError: {} as PartError,
-    retry: () => {
-      if (loadedHandle) void (useStore as any).getState().fetchData(loadedHandle, true);
+    /** Refetches only the parts in `partError`; a failed profile refetches everything. */
+    retry: async () => {
+      if (!loadedHandle) return;
+      const username = loadedHandle;
+      const state = get();
+      const failed = (Object.keys(state.partError ?? {}) as (keyof PartError)[]).filter(
+        (key) => state.partError[key]
+      );
+      if (typeof state.userInfoData !== "object" || state.userInfoData === null || !failed.length) {
+        void state.fetchData(username, true);
+        return;
+      }
+      const run = ++latestRun;
+      const current = () => run === latestRun;
+      const pending: PartError = { ...state.partError };
+      for (const key of failed) delete pending[key];
+      set({ partError: pending });
+      let network = false;
+      await Promise.all(
+        failed.map(async (key) => {
+          try {
+            const result = await partRequest(key, username, true);
+            if (!current()) return;
+            if (typeof result.cachedAt !== "number") network = true;
+            set({ [PART_DATA[key]]: result.data });
+          } catch (error) {
+            console.error(`Failed to fetch ${key}:`, error);
+            if (!current()) return;
+            pending[key] = true;
+            set({ partError: { ...pending } });
+          }
+        })
+      );
+      if (!current()) return;
+      set(network ? { fetchedAt: Date.now(), fromCache: false } : { fetchedAt: Date.now() });
     },
     allSubmissionsData: null,
     allRating: null,
@@ -87,22 +133,9 @@ export const useStore = create(
             if (current()) set({ partError: { ...parts } });
             return null;
           });
-        const rating = part(
-          "rating",
-          cachedGet(`https://codeforces.com/api/user.rating?handle=${username}`, TTL.profile, force)
-        );
-        const submissions = part(
-          "status",
-          cachedGet(
-            `https://codeforces.com/api/user.status?handle=${username}&from=1`,
-            TTL.profile,
-            force
-          )
-        );
-        const contests = part(
-          "contests",
-          cachedGet("https://codeforces.com/api/contest.list?gym=false", TTL.contests, force)
-        );
+        const rating = part("rating", partRequest("rating", username, force));
+        const submissions = part("status", partRequest("status", username, force));
+        const contests = part("contests", partRequest("contests", username, force));
         // The feed and the contest list are the same for every handle, so they
         // are stored even when this run has ended or been replaced.
         getJson("https://codeforces.com/api/recentActions?maxCount=100", TTL.feed, force).then(
