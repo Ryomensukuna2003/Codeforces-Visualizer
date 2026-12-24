@@ -12,7 +12,7 @@ import {
   THead,
   rowClass,
 } from "@/components/dossier/primitives";
-import { longDate, signed } from "@/lib/dossier";
+import { eyebrowFor, longDate, signed } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 
 type RecentAction = {
@@ -105,7 +105,7 @@ export default function BlogsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="06 — Community"
+        eyebrow={eyebrowFor("/blogs")}
         title="Blogs & tutorials"
         intro="Recent Codeforces blog entries, editorials and tutorials, sortable by newest or by score."
         actions={<BoxTabs options={TABS} value={tab} onChange={setTab} />}

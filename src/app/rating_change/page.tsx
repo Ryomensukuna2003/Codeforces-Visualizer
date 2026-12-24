@@ -17,7 +17,7 @@ import {
   THead,
   rowClass,
 } from "@/components/dossier/primitives";
-import { group, longDate, shortDate, signed } from "@/lib/dossier";
+import { eyebrowFor, group, longDate, shortDate, signed } from "@/lib/dossier";
 
 type Row = {
   id: number;
@@ -112,7 +112,7 @@ export default function ContestsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="04 — Rated history"
+        eyebrow={eyebrowFor("/rating_change")}
         title="Rating change"
         intro="Your Codeforces rating plotted against the rank bands, with the per-contest delta aligned underneath it and every rated contest listed with its rank and change. Shows whether a climb came from many small gains or one good round."
         actions={
@@ -153,10 +153,10 @@ export default function ContestsPage() {
 
       <THead>
         <TH first>Contest</TH>
-        <TH className="w-[96px]">Rank</TH>
+        <TH className="w-[72px] sm:w-[96px]">Rank</TH>
         <TH className="w-[130px] sm:w-[150px]">Rating</TH>
-        <TH className="w-[130px] sm:w-[170px]">Change</TH>
-        <TH className="w-[52px]"> </TH>
+        <TH className="w-[170px] max-sm:hidden">Change</TH>
+        <TH className="w-[52px] max-sm:hidden"> </TH>
       </THead>
 
       {visible.length ? (
@@ -180,15 +180,24 @@ export default function ContestsPage() {
                   {longDate(c.ratingUpdateTimeSeconds)}
                 </div>
               </TD>
-              <TD className="w-[96px] font-mono text-meta tabular-nums text-faint">
+              <TD className="w-[72px] font-mono sm:w-[96px] text-meta tabular-nums text-faint">
                 #{group(c.rank)}
               </TD>
-              <TD className="w-[130px] gap-2 font-mono text-meta tabular-nums sm:w-[150px]">
-                <span className="text-faint">{c.oldRating}</span>
-                <span className="text-faint">→</span>
-                <span className="font-semibold text-foreground">{c.newRating}</span>
+              <TD className="w-[130px] flex-col justify-center sm:w-[150px]">
+                <div className="flex gap-2 font-mono text-meta tabular-nums">
+                  <span className="text-faint">{c.oldRating}</span>
+                  <span className="text-faint">→</span>
+                  <span className="font-semibold text-foreground">{c.newRating}</span>
+                </div>
+                <span
+                  className={`font-mono text-label font-semibold tabular-nums sm:hidden ${
+                    c.seed || up ? "text-foreground" : "text-alert"
+                  }`}
+                >
+                  {c.seed ? "first contest" : signed(c.delta)}
+                </span>
               </TD>
-              <TD className="w-[130px] gap-3 px-4 sm:w-[170px]">
+              <TD className="w-[170px] gap-3 px-4 max-sm:hidden">
                 <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
                   <div
                     className={`absolute inset-y-0 ${up ? "bg-foreground" : "bg-red-500"}`}
@@ -210,7 +219,7 @@ export default function ContestsPage() {
                   `stopPropagation` is not enough on its own — this is a nested
                   anchor inside the row's Link, so the click has to be prevented
                   from bubbling into Next's router as well. */}
-              <TD className="w-[52px] justify-end">
+              <TD className="w-[52px] justify-end max-sm:hidden">
                 <span
                   role="link"
                   tabIndex={0}

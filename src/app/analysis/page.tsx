@@ -9,7 +9,7 @@ import {
   StatStrip,
   TagChip,
 } from "@/components/dossier/primitives";
-import { clock, group, hourClock, longDate, signed, verdictShort } from "@/lib/dossier";
+import { clock, eyebrowFor, group, hourClock, longDate, signed, verdictShort } from "@/lib/dossier";
 import { timeCostPerTag } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -241,7 +241,7 @@ export default function AnalysisPage() {
       {/* Header + contest picker ---------------------------------------- */}
       <div className="border-b border-rule px-5 pb-[18px] pt-[22px]">
         <div className="mb-2.5 font-display text-label uppercase text-faint">
-          05 — Contest post-mortem
+          {eyebrowFor("/analysis")}
         </div>
         <h1 className="mb-4 font-display text-title font-bold text-foreground">
           Timeline

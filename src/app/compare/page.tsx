@@ -45,6 +45,7 @@ const CONTEST_TABS = ["RECENT", "BIGGEST WINS", "BIGGEST LOSSES"] as const;
 type ContestTab = (typeof CONTEST_TABS)[number];
 
 const PER_PAGE = 50;
+const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 /**
  * Fetch one handle through the same read-through cache the rest of the app uses.
@@ -244,7 +245,7 @@ export default function ComparePage() {
             type="button"
             onClick={compare}
             disabled={isfetching}
-            className="bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50 max-md:min-h-[44px]"
           >
             {isfetching ? "Fetching…" : "Compare"}
           </button>
@@ -430,7 +431,7 @@ export default function ComparePage() {
             What they have solved that you have not
           </FigCaption>
           <div className="flex flex-wrap border-b border-rule">
-            <FilterCell>
+            <FilterCell className={stackedCell}>
               <RatingRange
                 from={from}
                 to={to}
@@ -444,7 +445,7 @@ export default function ComparePage() {
                 }}
               />
             </FilterCell>
-            <FilterCell>
+            <FilterCell className={stackedCell}>
               <span className="text-faint">newest of their solves first</span>
             </FilterCell>
           </div>
