@@ -66,14 +66,18 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
   <>
     {/* Masthead */}
     <div className="border-b border-rule px-5 pb-7 pt-8">
-      <div className="mb-4 h-[22px] sm:h-[11px]">
+      <div className="mb-4 h-[11px]">
         <Bar className="h-3 w-60" />
       </div>
-      <Bar className="h-[2.1rem] w-[380px] max-w-full sm:h-[3.325rem]" />
+      <Bar className="h-[2.24rem] w-[380px] max-w-full sm:h-[3.92rem]" />
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Bar className="h-[19px] w-20" />
         <Bar className="h-4 w-32" />
         <Bar className="h-4 w-24" />
+        <div className="flex gap-2 max-sm:basis-full sm:ml-auto">
+          <Bar className="h-11 w-24 md:h-10" />
+          <Bar className="h-11 w-28 md:h-10" />
+        </div>
       </div>
       <div className="mt-7 border-l-2 border-hair py-5 pl-6 pr-5">
         <div className={VERDICT_BOX}>
