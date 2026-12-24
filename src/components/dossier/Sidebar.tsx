@@ -12,6 +12,19 @@ import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
 import { ScrollStrip } from "./ScrollStrip";
 
+export const HANDLE_ROUTES: readonly string[] = [
+  "/",
+  "/progress",
+  "/submissions",
+  "/problems",
+  "/rating_change",
+  "/analysis",
+  "/compare",
+];
+
+const navHref = (href: string, handle: string) =>
+  HANDLE_ROUTES.includes(href) ? withHandle(href, handle) : href;
+
 /**
  * The permanent numbered sidebar — 196px, full height, on every route.
  *
@@ -132,7 +145,7 @@ export function DossierSidebar() {
             return (
               <Link
                 key={item.href}
-                href={withHandle(item.href, username)}
+                href={navHref(item.href, username)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",

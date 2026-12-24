@@ -67,7 +67,10 @@ export function ThemeRow({ className }: ModeToggleProps) {
       <span className="inline-block w-[5ch] text-foreground">
         {mounted ? (isDark ? "Dark" : "Light") : null}
       </span>
-      <span className="ml-auto text-muted-foreground underline">change</span>
+      <span className="ml-auto text-muted-foreground underline">
+        change
+        {mounted ? <span className="sr-only"> to {isDark ? "light" : "dark"}</span> : null}
+      </span>
     </button>
   )
 }
