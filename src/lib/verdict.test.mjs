@@ -30,6 +30,18 @@ assert.equal(opening(0, 120, 0.72, 0.43), "flat");
 
 console.log("verdict: no branch claims what the closing sentence denies — ok");
 
+function noMovementText(recent, ratingCount) {
+  return recent
+    ? "Your first rated contest was in the last 30 days. "
+    : ratingCount === 0
+      ? "No rated contest yet. "
+      : "No rated contest in the last 30 days. ";
+}
+
+assert.equal(noMovementText(null, 0), "No rated contest yet. ");
+assert.equal(noMovementText(null, 12), "No rated contest in the last 30 days. ");
+assert.equal(noMovementText({ firstOnly: true }, 1), "Your first rated contest was in the last 30 days. ");
+
 /**
  * Codeforces reports `oldRating: 0` for a seeding contest, so its "delta" is the
  * whole starting rating. Counting it makes the best gain a number that never

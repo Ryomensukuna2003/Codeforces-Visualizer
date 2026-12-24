@@ -26,7 +26,7 @@ export type ProgressRating = {
   ratingUpdateTimeSeconds: number;
 };
 
-type FirstSolve = {
+export type FirstSolve = {
   key: string;
   at: number;
   rating?: number;
@@ -116,9 +116,11 @@ export function deltaSince(
   return { from, to: last.newRating, delta: last.newRating - from, firstOnly };
 }
 
-type WindowStats = {
+export type WindowStats = {
   solved: number;
   solvedAbove: number;
+  /** Solves that have a rating. `solved - rated` have none yet. */
+  rated: number;
   hardest: FirstSolve | null;
   submissions: number;
   ac: number;
@@ -135,6 +137,23 @@ type WindowStats = {
 };
 
 const inWindow = (t: number, fromSec: number, nowSec: number) => t >= fromSec && t <= nowSec;
+
+/** Local midnight that opens a window of `days` local calendar days ending today, today included. */
+export function windowStart(nowSec: number, days: number): number {
+  const now = new Date(nowSec * 1000);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Math.max(1, days) - 1)).getTime() / 1000;
+}
+
+/**
+ * The note under an "above {pivot}" count. Codeforces rates a fresh problem some
+ * days after its round, so a solve without a rating is not a solve below the pivot.
+ */
+export function aboveNote(solved: number, rated: number, above: number, pivot: number): string {
+  if (solved <= 0) return "nothing new";
+  if (rated <= 0) return "ratings not published yet";
+  if (rated < solved) return `${above} above ${pivot} · ${solved - rated} not rated yet`;
+  return `${above} above ${pivot}`;
+}
 
 export function windowStats(
   subs: ProgressSubmission[],
@@ -171,6 +190,7 @@ export function windowStats(
   return {
     solved: solves.length,
     solvedAbove: solves.filter((s) => s.rating !== undefined && s.rating > pivot).length,
+    rated: solves.filter((s) => s.rating !== undefined).length,
     hardest,
     submissions,
     ac,
@@ -210,6 +230,8 @@ export type Period = {
   /** 0 to 11 for a month, null for a year. */
   month: number | null;
   solved: number;
+  /** Solves that have a rating. `above` is only meaningful when this is above 0. */
+  rated: number;
   above: number;
   atOrBelow: number;
   unrated: number;
@@ -225,6 +247,7 @@ function emptyPeriod(key: string, year: number, month: number | null): Period {
     year,
     month,
     solved: 0,
+    rated: 0,
     above: 0,
     atOrBelow: 0,
     unrated: 0,
@@ -247,8 +270,11 @@ function fillPeriods(
     if (!p) continue;
     p.solved++;
     if (s.rating === undefined) p.unrated++;
-    else if (s.rating > pivot) p.above++;
-    else p.atOrBelow++;
+    else {
+      p.rated++;
+      if (s.rating > pivot) p.above++;
+      else p.atOrBelow++;
+    }
     if (s.rating !== undefined && (p.hardest === null || s.rating > p.hardest)) p.hardest = s.rating;
   }
   for (const s of subsOf(subs)) {
@@ -348,7 +374,7 @@ export function byRating(solves: FirstSolve[], pivot: number): ByRating {
   };
 }
 
-type Streaks = {
+export type Streaks = {
   current: number;
   /** The current run ends today. False when it ends yesterday or `current` is 0. */
   currentEndsToday: boolean;
@@ -356,6 +382,10 @@ type Streaks = {
   /** Local noon of the longest run's last day in epoch seconds, or null with no accepted day. */
   longestEndSec: number | null;
   longestRunning: boolean;
+  /** Local noon of the newest accepted day, or null when there is none. */
+  lastSolveDay: number | null;
+  /** Local noon of the current run's first day, or null when `current` is 0. */
+  currentStartDay: number | null;
   /** Accepted days among the 30 local days ending today. */
   days30: number;
 };
@@ -371,6 +401,8 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
     if (s.verdict === "OK") days.add(dayNumberOf(s.creationTimeSeconds));
   }
   const today = dayNumberOf(nowSec);
+  let lastDay: number | null = null;
+  for (const d of days) if (d <= today && (lastDay === null || d > lastDay)) lastDay = d;
 
   const endsToday = days.has(today);
   let cursor = endsToday ? today : today - 1;
@@ -402,6 +434,8 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
     longest,
     longestEndSec: longestEnd === null ? null : dayNumberToLocalNoonSec(longestEnd),
     longestRunning: longestEnd !== null && longestEnd >= today - 1,
+    lastSolveDay: lastDay === null ? null : dayNumberToLocalNoonSec(lastDay),
+    currentStartDay: current > 0 ? dayNumberToLocalNoonSec(cursor + 1) : null,
     days30,
   };
 }

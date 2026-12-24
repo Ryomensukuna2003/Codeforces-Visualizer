@@ -48,6 +48,8 @@ const METRICS = [
   "share:copied",
   "calendar:added",
   "landing:example",
+  "compare:url",
+  "error:view",
 ] as const;
 
 type MetricName = (typeof METRICS)[number];

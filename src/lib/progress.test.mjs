@@ -12,6 +12,8 @@ import {
   firstSolves,
   deltaSince,
   windowStats,
+  windowStart,
+  aboveNote,
   weekCounts,
   monthly,
   yearly,
@@ -317,6 +319,8 @@ const tl = (t) => t * 86400;
     longest: 0,
     longestEndSec: null,
     longestRunning: false,
+    lastSolveDay: null,
+    currentStartDay: null,
     days30: 0,
   });
 
@@ -390,6 +394,90 @@ const tl = (t) => t * 86400;
   assert.equal(changeOf(null, 1300), null);
   assert.equal(changeOf(1200, undefined), null);
   assert.equal(changeOf(0, 0), 0);
+}
+
+// ---------- G10: unrated fresh solves
+
+{
+  const now = at(2026, 12, 24, 12);
+  const from = windowStart(now, 30);
+  const fresh = [sub(at(2026, 12, 20), "F1", undefined), sub(at(2026, 12, 21), "F2", undefined)];
+  const w0 = windowStats(fresh, [], from, now, 1200);
+  assert.equal(w0.solved, 2);
+  assert.equal(w0.rated, 0);
+  assert.equal(w0.hardest, null);
+  assert.equal(aboveNote(w0.solved, w0.rated, w0.solvedAbove, 1200), "ratings not published yet", "rule 1");
+
+  const mixed = [...fresh, sub(at(2026, 12, 22), "R1", 1500), sub(at(2026, 12, 23), "R2", 1000)];
+  const w1 = windowStats(mixed, [], from, now, 1200);
+  assert.equal(w1.rated, 2);
+  assert.equal(aboveNote(w1.solved, w1.rated, w1.solvedAbove, 1200), "1 above 1200 · 2 not rated yet", "rule 2");
+
+  const all = windowStats(mixed.slice(2), [], from, now, 1200);
+  assert.equal(aboveNote(all.solved, all.rated, all.solvedAbove, 1200), "1 above 1200", "rule 3");
+  assert.equal(aboveNote(0, 0, 0, 1200), "nothing new");
+
+  const subsM = [...fresh, sub(at(2026, 12, 22), "R1", 1500)];
+  const solves = firstSolves(subsM);
+  const dec = monthly(solves, subsM, 1200, now)[11];
+  assert.equal(dec.solved, 3);
+  assert.equal(dec.rated, 1);
+  const onlyFresh = monthly(firstSolves(fresh), fresh, 1200, now)[11];
+  assert.equal(onlyFresh.rated, 0, "rule 4: the page prints a dash when solved > 0 and rated is 0");
+  assert.equal(yearly(solves, subsM, 1200, now)[0].rated, 1);
+}
+
+// ---------- G11: a window of N days is N local calendar days ending today
+
+{
+  const now = at(2026, 12, 24, 12);
+  assert.equal(windowStart(now, 30), at(2026, 11, 25, 0));
+  assert.equal(windowStats([], [], windowStart(now, 30), now, 800).windowDays, 30);
+  assert.equal(windowStats([], [], windowStart(now, 90), now, 800).windowDays, 90);
+  assert.equal(windowStats([], [], windowStart(now, 365), now, 800).windowDays, 365);
+  assert.equal(windowStats([], [], windowStart(now, 1), now, 800).windowDays, 1);
+  assert.equal(streaks([], now).days30 >= 0, true);
+  // Across the November daylight-saving change the window is still 30 days.
+  const dst = at(2026, 11, 10, 12);
+  assert.equal(windowStats([], [], windowStart(dst, 30), dst, 800).windowDays, 30);
+  // A solve at 00:00 on the first day is inside; one second earlier is not.
+  const inside = windowStats([sub(at(2026, 11, 25, 0), "A", 900)], [], windowStart(now, 30), now, 800);
+  assert.equal(inside.solved, 1);
+  const outside = windowStats([sub(at(2026, 11, 25, 0) - 1, "B", 900)], [], windowStart(now, 30), now, 800);
+  assert.equal(outside.solved, 0);
+}
+
+// ---------- G34: lastSolveDay and currentStartDay
+
+{
+  const now = at(2026, 12, 24, 12);
+  const noon = (y, m, d) => at(y, m, d, 12);
+  const never = streaks([], now);
+  assert.equal(never.lastSolveDay, null);
+  assert.equal(never.currentStartDay, null);
+
+  const idle = streaks([sub(at(2026, 12, 10, 9), "A", 900), sub(at(2026, 12, 10, 23), "B", 900)], now);
+  assert.equal(idle.current, 0);
+  assert.equal(idle.lastSolveDay, noon(2026, 12, 10));
+  assert.equal(idle.currentStartDay, null);
+
+  const running = streaks(
+    [sub(at(2026, 12, 21, 9), "A", 900), sub(at(2026, 12, 22, 9), "B", 900), sub(at(2026, 12, 23, 9), "C", 900), sub(at(2026, 12, 1, 9), "D", 900)],
+    now,
+  );
+  assert.equal(running.current, 3, "ends yesterday, still alive");
+  assert.equal(running.currentStartDay, noon(2026, 12, 21));
+  assert.equal(running.lastSolveDay, noon(2026, 12, 23));
+
+  const today = streaks([sub(at(2026, 12, 24, 1), "A", 900)], now);
+  assert.equal(today.currentStartDay, noon(2026, 12, 24));
+  assert.equal(today.lastSolveDay, noon(2026, 12, 24));
+
+  const skew = streaks([sub(at(2026, 12, 26, 9), "A", 900), sub(at(2026, 12, 5, 9), "B", 900)], now);
+  assert.equal(skew.lastSolveDay, noon(2026, 12, 5), "a future-stamped solve is ignored");
+
+  const wrong = streaks([sub(at(2026, 12, 20, 9), "A", 900, "WRONG_ANSWER")], now);
+  assert.equal(wrong.lastSolveDay, null);
 }
 
 console.log("progress.test.mjs: all checks passed");
