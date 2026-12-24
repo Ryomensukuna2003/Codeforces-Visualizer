@@ -14,6 +14,38 @@ export const Bar = ({ className }: { className?: string }) => <Skeleton classNam
 /** The verdict box keeps this minimum in every state, so a quote and a verdict take the same room. */
 export const VERDICT_BOX = "min-h-[271px] sm:min-h-[147px] md:min-h-[178px] lg:min-h-[116px]";
 
+/** The strip caption: two rows under `sm`, one from `sm`, at a fixed height in every state. */
+export const SINCE_CAPTION =
+  "grid min-h-[68px] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 border-b border-hair px-5 py-2.5 sm:flex sm:min-h-[44px]";
+
+/** The note line of a strip cell: one line, fixed box. */
+export const NotePlaceholder = () => (
+  <span className="block h-[1.35em]">
+    <Bar className="h-3 w-20" />
+  </span>
+);
+
+export const SinceStripSkeleton = () => (
+  <div>
+    <div className={SINCE_CAPTION}>
+      <Bar className="h-3 w-32" />
+      <Bar className="h-3 w-24 justify-self-end sm:order-3" />
+      <Bar className="col-span-2 h-3 w-48 sm:order-2 sm:col-span-1" />
+    </div>
+    <div className="flex flex-wrap items-stretch border-b border-rule">
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
+          <Bar className="mb-2.5 h-[11px] w-16" />
+          <StatValuePlaceholder />
+          <div className="mt-2 text-label">
+            <NotePlaceholder />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 /** Same box as the `text-stat` line it stands in for. */
 export const StatValuePlaceholder = () => <Bar className="h-6 w-16" />;
 
@@ -61,6 +93,8 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
         </div>
       </div>
     </div>
+
+    <SinceStripSkeleton />
 
     {/* Stat strip */}
     <div className="flex flex-wrap items-stretch border-b border-rule">

@@ -9,6 +9,7 @@ import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./ske
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
 import { RankBandChart } from "./dossier/RankBandChart";
+import { SinceStrip } from "./dossier/SinceStrip";
 import { StandParameters } from "./dossier/StandParameters";
 import { FigCaption, Label, StatStrip } from "./dossier/primitives";
 import { buildStandRadarData } from "@/lib/stand-radar-metrics";
@@ -525,6 +526,14 @@ export function CodeforcesVisualizerComponent() {
               </div>
             </div>
           </div>
+
+          <SinceStrip
+            handle={username}
+            rating={userData.rating}
+            subs={subsReady ? allSubmissionsData.result : null}
+            ratings={ratingReady ? allRating.result : null}
+            nowMs={now}
+          />
 
           {/* Stat strip ------------------------------------------------- */}
           <StatStrip
