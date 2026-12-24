@@ -38,10 +38,23 @@ export function ScrollStrip({
       });
     sync();
     el.addEventListener("scroll", sync, { passive: true });
-    window.addEventListener("resize", sync);
+    // Content that arrives late (chips after a fetch) changes scrollWidth
+    // without resizing the window, so watch the strip and every child.
+    const resize = new ResizeObserver(sync);
+    const watch = () => {
+      resize.observe(el);
+      for (const child of Array.from(el.children)) resize.observe(child);
+    };
+    watch();
+    const added = new MutationObserver(() => {
+      watch();
+      sync();
+    });
+    added.observe(el, { childList: true });
     return () => {
       el.removeEventListener("scroll", sync);
-      window.removeEventListener("resize", sync);
+      resize.disconnect();
+      added.disconnect();
     };
   }, []);
 
