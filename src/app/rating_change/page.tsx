@@ -170,28 +170,30 @@ export default function ContestsPage() {
         ]}
       />
 
-      <div className="border-b border-rule">
-        <FigCaption aside={`${filtered.length} rated contests`}>
-          Rating on rank bands, with the change from each contest below
-        </FigCaption>
-        <RankBandChart
-          data={chartData}
-          series={[{ key: "rating", label: "rating" }]}
-          height={210}
-        />
-        {chartData.length ? (
-          <div
-            role="img"
-            aria-label={`Rating change in each of ${filtered.length} contests. Best ${signed(deltaSummary.best)}, worst ${signed(deltaSummary.worst)}.`}
-            className="relative"
-          >
-            <DeltaRow data={chartData} height={56} />
-            <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 bg-background px-1 font-mono text-label tabular-nums text-faint">
-              ±{peakDelta}
-            </span>
-          </div>
-        ) : null}
-      </div>
+      {ratingFailed ? null : (
+        <div className="border-b border-rule">
+          <FigCaption aside={`${filtered.length} rated contests`}>
+            Rating on rank bands, with the change from each contest below
+          </FigCaption>
+          <RankBandChart
+            data={chartData}
+            series={[{ key: "rating", label: "rating" }]}
+            height={210}
+          />
+          {chartData.length ? (
+            <div
+              role="img"
+              aria-label={`Rating change in each of ${filtered.length} contests. Best ${signed(deltaSummary.best)}, worst ${signed(deltaSummary.worst)}.`}
+              className="relative"
+            >
+              <DeltaRow data={chartData} height={56} />
+              <span className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 bg-background px-1 font-mono text-label tabular-nums text-faint">
+                ±{peakDelta}
+              </span>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {visible.length ? (
         <Table label="Rated contests">

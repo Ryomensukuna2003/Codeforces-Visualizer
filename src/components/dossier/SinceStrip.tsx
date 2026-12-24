@@ -96,7 +96,7 @@ export function SinceStrip({
   if (since) {
     title = fromSnapshot ? `Since ${dateOf(baseSec)}` : mine ? "Since your last visit" : "Since you last looked";
     aside = fromSnapshot ? "last recorded here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
-  } else if (hasBase) {
+  } else if (hasBase && !ratingFailed) {
     aside = `Nothing new since ${dateOf(baseSec)}.`;
   }
 

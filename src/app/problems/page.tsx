@@ -187,7 +187,7 @@ export default function ProblemsPage() {
 
   const pill = "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]";
   const toggleClass = (on: boolean) =>
-    submissionsFailed
+    submissionsFailed && !on
       ? cn(actionButton, "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-muted-foreground")
       : cn(
           pill,
