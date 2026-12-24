@@ -41,7 +41,7 @@ import { group, longDate, ratingText, shortDate, signed } from "@/lib/dossier";
 /** The three payloads a comparison needs, per handle. */
 type Payloads = { info: any; subs: any; rating: any };
 
-const CONTEST_TABS = ["RECENT", "BIGGEST WINS", "BIGGEST LOSSES"] as const;
+const CONTEST_TABS = ["Recent", "Biggest wins", "Biggest losses"] as const;
 type ContestTab = (typeof CONTEST_TABS)[number];
 
 const PER_PAGE = 50;
@@ -74,7 +74,7 @@ export default function ComparePage() {
   const [you, setYou] = useState<Payloads | null>(null);
   const [rival, setRival] = useState<Payloads | null>(null);
   const [isfetching, setisfetching] = useState(false);
-  const [tab, setTab] = useState<ContestTab>("RECENT");
+  const [tab, setTab] = useState<ContestTab>("Recent");
   const [page, setPage] = useState(1);
   const [from, setFrom] = useState(800);
   const [to, setTo] = useState(1100);
@@ -193,8 +193,8 @@ export default function ComparePage() {
 
   const contestRows = useMemo(() => {
     const rows = [...shared];
-    if (tab === "RECENT") rows.reverse();
-    else if (tab === "BIGGEST WINS")
+    if (tab === "Recent") rows.reverse();
+    else if (tab === "Biggest wins")
       rows.sort((a, b) => (b.outcome === 1 ? b.margin : 0) - (a.outcome === 1 ? a.margin : 0));
     else rows.sort((a, b) => (b.outcome === -1 ? b.margin : 0) - (a.outcome === -1 ? a.margin : 0));
     return rows.slice(0, 20);
