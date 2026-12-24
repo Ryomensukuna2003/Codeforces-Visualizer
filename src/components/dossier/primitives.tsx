@@ -493,14 +493,41 @@ export function EmptyOrLoading({
   empty: React.ReactNode;
 }) {
   if (loading) return <Notice>Reading Codeforces…</Notice>;
-  if (!hasHandle) return <Notice>Set a handle in the sidebar to load this.</Notice>;
+  if (!hasHandle) return <NoHandle />;
   return <Notice>{filtered ?? empty}</Notice>;
 }
 
-export function Notice({ children }: { children: React.ReactNode }) {
+const actionButton =
+  "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
+
+function NoHandle() {
+  const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
+    setUsernamePopupisopen: (isOpen: boolean) => void;
+  };
   return (
-    <div className="flex items-center justify-center border-b border-hair px-5 py-16 text-center text-body text-muted-foreground">
-      {children}
+    <Notice
+      action={
+        <button type="button" onClick={() => setUsernamePopupisopen(true)} className={actionButton}>
+          Set a handle
+        </button>
+      }
+    >
+      No handle is set.
+    </Notice>
+  );
+}
+
+export function Notice({
+  children,
+  action,
+}: {
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
+      <div className="max-w-[62ch]">{children}</div>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
