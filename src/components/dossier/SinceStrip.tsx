@@ -5,7 +5,7 @@ import Link from "next/link";
 import { StatStrip, type Stat } from "./primitives";
 import { useVisitBaseline } from "./useVisitBaseline";
 import { NotePlaceholder, StatValuePlaceholder, SINCE_CAPTION } from "../skeleton-components";
-import { firstSolves, weekCounts, windowStats, type ProgressRating, type ProgressSubmission } from "@/lib/progress";
+import { aboveNote, firstSolves, weekCounts, windowStart, windowStats, type ProgressRating, type ProgressSubmission } from "@/lib/progress";
 import { group, longDate, shortDate, signed } from "@/lib/dossier";
 import { reachFloor } from "@/lib/utils";
 
@@ -57,7 +57,7 @@ export function SinceStrip({
   const baseline = useVisitBaseline(handle);
   const nowSec = Math.floor((nowMs ?? Date.now()) / 1000);
   const pivot = reachFloor(rating);
-  const thirty = nowSec - 30 * DAY;
+  const thirty = windowStart(nowSec, 30);
 
   const baseSec = baseline.status === "ready" ? baseline.baselineSec : null;
   const hasBase = baseSec !== null;
@@ -116,7 +116,7 @@ export function SinceStrip({
     cells.push({
       label: "Solved",
       value: stats.solved > 0 ? `+${group(stats.solved)}` : "0",
-      note: note(stats.solved > 0 ? `${stats.solvedAbove} above ${pivot}` : "nothing new"),
+      note: note(aboveNote(stats.solved, stats.rated, stats.solvedAbove, pivot)),
     });
     cells.push({
       label: "Hardest",
@@ -124,6 +124,8 @@ export function SinceStrip({
       note: note(
         stats.hardest?.rating !== undefined
           ? `${stats.hardest.contestId ?? ""}${stats.hardest.index ?? ""}`
+          : stats.solved > 0 && stats.rated === 0
+          ? "ratings not published yet"
           : "no rated solve"
       ),
     });
