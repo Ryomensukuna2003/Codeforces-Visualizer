@@ -28,11 +28,13 @@ import {
   Notice,
   PageHeader,
   Pagination,
+  Row,
   RatingRange,
   StatStrip,
   TD,
   TH,
   THead,
+  Table,
   TagList,
   rowClass,
 } from "@/components/dossier/primitives";
@@ -451,14 +453,16 @@ export default function ComparePage() {
 
           {visible.length ? (
             <>
+              <Table label="Problems they solved that you have not">
               <THead>
                 <TH first>Problem</TH>
-                <TH className="w-[80px]">Rating</TH>
+                <TH className="w-[56px]">Rating</TH>
                 <TH className="hidden w-[110px] sm:flex">They solved</TH>
               </THead>
               {visible.map((p) => (
                 <Link
                   key={p.key}
+                  role="row"
                   href={
                     p.contestId && p.index
                       ? `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`
@@ -469,13 +473,13 @@ export default function ComparePage() {
                   className={rowClass}
                 >
                   <TD first className="gap-3 py-3">
-                    <span className="shrink-0 truncate text-body text-foreground">
+                    <span className="min-w-0 flex-1 truncate text-body text-foreground">
                       {p.contestId}
                       {p.index}. {p.name}
                     </span>
-                    <TagList tags={p.tags} />
+                    <TagList tags={p.tags} className="max-sm:hidden" />
                   </TD>
-                  <TD className={cn("w-[80px] font-mono tabular-nums", ratingText(p.rating))}>
+                  <TD className={cn("w-[56px] font-mono tabular-nums", ratingText(p.rating))}>
                     <span className="text-meta">{p.rating ?? "—"}</span>
                   </TD>
                   <TD className="hidden w-[110px] font-mono text-meta tabular-nums text-faint sm:flex">
@@ -483,6 +487,7 @@ export default function ComparePage() {
                   </TD>
                 </Link>
               ))}
+              </Table>
               <Pagination page={page} totalPages={totalPages} onPage={setPage} />
             </>
           ) : (
