@@ -20,27 +20,16 @@ import {
   TagList,
   rowClass,
 } from "@/components/dossier/primitives";
-import { group, ladderWindow, ratingText, wallFor } from "@/lib/dossier";
+import { Skeleton } from "@/components/ui/skeleton";
+import { group, ladderWindow, ratingText, rungBarHeight, wallFor } from "@/lib/dossier";
 import { TTL, getJson } from "@/lib/api-cache";
 import { isRecommended, rungCoverage, solvedKeys, weakTags } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 const PER_PAGE = 100;
 const CHIP_COUNT = 4;
-
-/**
- * Rung fill: red at and above the wall, otherwise a coverage luminance step.
- *
- * The floor is `muted-foreground`, not the ramp's darkest step — most people
- * clear well under 30% of any rung, so the original floor left every bar
- * invisible against its own track.
- */
-function rungFill(rating: number, pct: number, wall: number): string {
-  if (rating >= wall) return "bg-red-500";
-  if (pct >= 60) return "bg-foreground";
-  if (pct >= 30) return "bg-tier-3";
-  return "bg-muted-foreground";
-}
+const RUNG_COUNT = 13;
+const PLACEHOLDER_RUNGS = Array.from({ length: RUNG_COUNT }, (_, i) => i);
 
 export default function ProblemsPage() {
   const [problems, setProblems] = useState<CombinedData[]>([]);
@@ -48,7 +37,7 @@ export default function ProblemsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [initialRating, setInitialFilter] = useState(800);
-  const [endingFilter, setEndingFilter] = useState(3200);
+  const [endingFilter, setEndingFilter] = useState(3500);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   // Seeded from `?tag=` so the verdict on `/` can hand this page a topic and
   // have it open already filtered. Lazy initialiser rather than an effect: an
@@ -63,9 +52,9 @@ export default function ProblemsPage() {
   const [unsolvedOnly, setUnsolvedOnly] = useState(false);
   const [recommended, setRecommended] = useState(false);
   const [page, setPage] = useState(1);
-  const [tagsSeeded, setTagsSeeded] = useState(false);
+  const [tagsSeeded, setTagsSeeded] = useState(activeTags.length > 0);
 
-  const { Attempted } = useUsernameStore() as { Attempted: string[] };
+  const { Attempted, username } = useUsernameStore() as { Attempted: string[]; username: string };
   const { allSubmissionsData, userInfoData } = useStore() as any;
   // Bumped by the retry button. `load` lives inside the effect, so re-running the
   // effect is the only way to call it again.
@@ -130,12 +119,24 @@ export default function ProblemsPage() {
     }
   }, [weak, tagsSeeded]);
 
-  const wall = wallFor(userInfoData?.result?.[0]?.rating);
+  const profile = userInfoData?.result?.[0];
+  const storeFailed = typeof userInfoData === "string";
+  const waiting = !!username && !storeFailed;
+  const profilePending = waiting && !profile;
+  const submissionsPending = waiting && !allSubmissionsData;
+  const seedPending = !tagsSeeded && weak.length > 0;
+  const wall = wallFor(profile?.rating);
 
   const rungs = useMemo(() => {
     const { from, to } = ladderWindow(wall);
     return rungCoverage(problems, Array.from(solved), from, to, 100);
   }, [problems, solved, wall]);
+  const maxPct = Math.max(0, ...rungs.map((r) => r.pct));
+
+  let wallNote: string;
+  if (profile && !profile.rating) wallNote = `no rating yet, wall assumed at ${wall}`;
+  else if (!profile) wallNote = `wall assumed at ${wall}`;
+  else wallNote = `the wall starts at ${wall}`;
 
   const filtered = useMemo(() => {
     const out = problems.filter((p) => {
@@ -178,7 +179,7 @@ export default function ProblemsPage() {
     setPage(1);
   };
 
-  const pill = "px-3 py-2 text-meta transition-colors";
+  const pill = "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]";
 
   return (
     <>
@@ -226,58 +227,91 @@ export default function ProblemsPage() {
 
       {/* Rung coverage — which rung are you stuck on --------------------- */}
       <div className="border-b border-rule">
-        <FigCaption aside={<span className="text-alert">the wall starts at {wall}</span>}>
-          Rung coverage · solved of every problem at each rating
+        <FigCaption
+          aside={
+            profilePending ? (
+              <Skeleton className="h-3 w-32" />
+            ) : (
+              <span className="text-alert">{wallNote}</span>
+            )
+          }
+        >
+          Rung coverage, problems solved at each rating. Bar height is relative to your best rung.
+          <span className="sm:hidden"> Labels are rating ÷ 100.</span>
         </FigCaption>
         {/* One continuous ladder, not a row of floating bars: the rungs are a
             single scale, so they share hairlines instead of sitting in gaps. */}
         <div className="px-5 pb-5 pt-4">
           <div className="flex h-[120px] items-end border border-hair">
-            {rungs.map((r, i) => (
-              <div
-                key={r.rating}
-                title={`${r.rating}: ${r.solved} of ${r.total} solved`}
-                className={cn(
-                  "flex h-full flex-1 flex-col justify-end",
-                  i > 0 && "border-l border-hair"
-                )}
-              >
-                <div className="bg-track" style={{ height: `${isLoading ? 100 : 100 - r.pct}%` }} />
-                <div
-                  className={rungFill(r.rating, r.pct, wall)}
-                  style={{ height: `${isLoading ? 0 : r.pct}%` }}
-                />
-              </div>
-            ))}
+            {profilePending
+              ? PLACEHOLDER_RUNGS.map((i) => (
+                  <div
+                    key={i}
+                    className={cn("h-full flex-1 bg-track", i > 0 && "border-l border-hair")}
+                  />
+                ))
+              : rungs.map((r, i) => {
+                  const h = isLoading ? 0 : rungBarHeight(r.pct, maxPct);
+                  return (
+                    <div
+                      key={r.rating}
+                      role="img"
+                      title={`:  of  solved (%)`}
+                      aria-label={`${r.rating}: ${r.solved} of ${r.total} solved`}
+                      className={cn(
+                        "flex h-full flex-1 flex-col justify-end bg-track",
+                        i > 0 && "border-l border-hair"
+                      )}
+                    >
+                      <div
+                        className={r.rating >= wall ? "bg-red-500" : "bg-foreground"}
+                        style={{
+                          height: r.solved > 0 && !isLoading ? `max(2px, ${h}%)` : `${h}%`,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
           </div>
           <div className="flex border-x border-b border-hair">
-            {rungs.map((r, i) => (
-              <div
-                key={r.rating}
-                className={cn("flex-1 py-1.5 text-center", i > 0 && "border-l border-hair")}
-              >
-                <div
-                  className={cn(
-                    "font-mono text-label tabular-nums",
-                    r.rating >= wall ? "text-alert" : "text-muted-foreground"
-                  )}
-                >
-                  {r.rating}
-                </div>
-                {/* A dash, not "0%", while the problemset is still downloading —
-                    the table below already says it is loading. */}
-                <div className="mt-1 font-mono text-label tabular-nums text-faint">
-                  {isLoading ? "—" : `${r.pct}%`}
-                </div>
-              </div>
-            ))}
+            {profilePending
+              ? PLACEHOLDER_RUNGS.map((i) => (
+                  <div
+                    key={i}
+                    className={cn("flex-1 py-1.5 text-center", i > 0 && "border-l border-hair")}
+                  >
+                    <div className="font-mono text-label tabular-nums text-muted-foreground">—</div>
+                    <div className="mt-1 font-mono text-label tabular-nums text-faint">—</div>
+                  </div>
+                ))
+              : rungs.map((r, i) => (
+                  <div
+                    key={r.rating}
+                    className={cn("flex-1 py-1.5 text-center", i > 0 && "border-l border-hair")}
+                  >
+                    <div
+                      className={cn(
+                        "font-mono text-label tabular-nums",
+                        r.rating >= wall ? "text-alert" : "text-muted-foreground"
+                      )}
+                    >
+                      <span className="sm:hidden">{r.rating / 100}</span>
+                      <span className="hidden sm:inline">{r.rating}</span>
+                    </div>
+                    {/* A dash while the problemset is still downloading — the
+                        table below already says it is loading. */}
+                    <div className="mt-1 font-mono text-label tabular-nums text-faint">
+                      {isLoading ? "—" : r.solved}
+                    </div>
+                  </div>
+                ))}
           </div>
         </div>
       </div>
 
       {/* Filters --------------------------------------------------------- */}
       <div className="flex flex-wrap border-b border-rule">
-        <FilterCell>
+        <FilterCell className="max-md:min-h-[44px]">
           <RatingRange
             from={initialRating}
             to={endingFilter}
@@ -295,8 +329,8 @@ export default function ProblemsPage() {
         {/* Full-height cells rather than chips floating in a taller row — the
             tag toggles read as part of the filter strip, not as objects sitting
             on top of it. */}
-        <div className="flex items-stretch border-l border-hair pl-4 text-meta">
-          <Label className="flex items-center pr-2">Weakest</Label>
+        <div className="flex items-stretch border-l border-hair pl-4 text-meta max-sm:min-h-[44px] max-sm:w-full max-sm:overflow-x-auto max-sm:border-l-0 max-sm:border-t max-sm:pl-5">
+          <Label className="flex shrink-0 items-center whitespace-nowrap pr-2">Weakest</Label>
           {chips.map((c) => {
             const active = activeTags.includes(c.tag);
             return (
@@ -307,7 +341,7 @@ export default function ProblemsPage() {
                 aria-pressed={active}
                 title={`${c.rate}% AC over ${c.attempts} attempts`}
                 className={cn(
-                  "self-stretch border-l border-field px-3 text-meta transition-colors last:border-r",
+                  "shrink-0 self-stretch whitespace-nowrap border-l border-field px-3 text-meta transition-colors last:border-r",
                   active
                     ? "bg-foreground font-medium text-background"
                     : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
@@ -318,7 +352,7 @@ export default function ProblemsPage() {
             );
           })}
           {hiddenTagCount > 0 && (
-            <span className="flex items-center pl-3 text-label text-faint">
+            <span className="flex shrink-0 items-center whitespace-nowrap pl-3 text-label text-faint max-sm:pr-5">
               +{hiddenTagCount} more
             </span>
           )}
@@ -328,7 +362,7 @@ export default function ProblemsPage() {
         <button
           type="button"
           onClick={() => setSortOrder((o) => (o === "asc" ? "desc" : "asc"))}
-          className="flex items-center gap-2 px-5 py-3 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+          className="flex items-center gap-2 px-5 py-3 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]"
         >
           Sort by solve count
           {sortOrder === "asc" ? (
@@ -341,12 +375,12 @@ export default function ProblemsPage() {
 
       {/* Table ---------------------------------------------------------- */}
       <THead>
-        <TH className="w-[48px] border-r border-hair">
+        <TH className="w-[36px] border-r border-hair sm:w-[48px]">
           <span className="sr-only">Solved</span>
         </TH>
         <TH first>Problem</TH>
         <TH className="w-[80px]">Rating</TH>
-        <TH className="w-[90px] sm:w-[110px]">Solved by</TH>
+        <TH className="hidden w-[110px] sm:flex">Solved by</TH>
       </THead>
 
       {isLoading ? (
@@ -357,15 +391,17 @@ export default function ProblemsPage() {
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
-            className="border border-field px-3.5 py-2 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground"
+            className="border border-field px-3.5 py-2 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]"
           >
             Try again
           </button>
         </div>
+      ) : submissionsPending || profilePending || seedPending ? (
+        <Notice>Reading Codeforces…</Notice>
       ) : visible.length ? (
         visible.map((p) => {
           const isSolved = solved.has(`${p.name}|${p.rating}`);
-          const forYou = !isSolved && (p.tags?.some((t) => weakSet.has(t)) ?? false);
+          const forYou = !isSolved && isRecommended(p.tags ?? [], weakSet, wall, p.rating);
           return (
             <Link
               key={`${p.contestId}${p.index}`}
@@ -374,7 +410,7 @@ export default function ProblemsPage() {
               rel="noopener noreferrer"
               className={cn(rowClass, isSolved && "bg-background")}
             >
-              <TD className="w-[48px] border-r border-hair">
+              <TD className="w-[36px] border-r border-hair sm:w-[48px]">
                 <span
                   className={cn("font-mono text-meta", isSolved ? "text-foreground" : "text-faint")}
                   aria-label={isSolved ? "Solved" : "Not solved"}
@@ -397,7 +433,7 @@ export default function ProblemsPage() {
               <TD className={cn("w-[80px] font-mono text-meta tabular-nums", ratingText(p.rating))}>
                 {p.rating || "—"}
               </TD>
-              <TD className="w-[90px] font-mono text-meta tabular-nums text-faint sm:w-[110px]">
+              <TD className="hidden w-[110px] font-mono text-meta tabular-nums text-faint sm:flex">
                 {p.solvedCount ? group(p.solvedCount) : "—"}
               </TD>
             </Link>

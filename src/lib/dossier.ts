@@ -89,6 +89,11 @@ export function ladderWindow(wall: number): { from: number; to: number } {
   return { from, to };
 }
 
+/** Bar height as a percent of the column, relative to the user's best rung in the window. */
+export function rungBarHeight(pct: number, maxPct: number): number {
+  return maxPct > 0 ? (pct / maxPct) * 100 : 0;
+}
+
 export function tierIndex(rating: number | undefined | null): number {
   if (!rating) return 0;
   for (let i = TIERS.length - 1; i >= 0; i--) {
