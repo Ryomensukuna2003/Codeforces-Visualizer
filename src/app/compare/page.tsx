@@ -45,7 +45,6 @@ const CONTEST_TABS = ["Recent", "Biggest wins", "Biggest losses"] as const;
 type ContestTab = (typeof CONTEST_TABS)[number];
 
 const PER_PAGE = 50;
-const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 /**
  * Fetch one handle through the same read-through cache the rest of the app uses.
