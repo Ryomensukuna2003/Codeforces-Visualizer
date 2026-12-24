@@ -93,7 +93,7 @@ export function SinceStrip({
   let aside = baseline.status === "pending" ? "" : mine ? "Come back after your next contest." : "Look again after their next contest.";
   if (since) {
     title = fromSnapshot ? `Since ${dateOf(baseSec)}` : mine ? "Since your last visit" : "Since you last looked";
-    aside = fromSnapshot ? "last opened here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
+    aside = fromSnapshot ? "last recorded here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
   } else if (hasBase) {
     aside = `Nothing new since ${dateOf(baseSec)}.`;
   }

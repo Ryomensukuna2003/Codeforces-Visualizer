@@ -12,7 +12,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/seo";
 const siteUrl = SITE_URL;
 
 /** Mirrors how contextProvider.tsx finds the handle: `?handle=`, then storage. */
-const HANDLE_SCRIPT = `try{var h=new URLSearchParams(location.search).get("handle");if(!h||!h.trim()){var s=JSON.parse(localStorage.getItem("cfstats.handle")||"{}").state||{};h=s.myHandle||s.username}if(h&&h.trim())document.documentElement.dataset.handle=""}catch(e){}`;
+const HANDLE_SCRIPT = `try{var r=/^[A-Za-z0-9_.-]{1,24}$/,h=(new URLSearchParams(location.search).get("handle")||"").trim();if(!r.test(h)){var s=JSON.parse(localStorage.getItem("cfstats.handle")||"{}").state||{};h=s.myHandle||s.unconfirmed||s.username||""}if(r.test(h))document.documentElement.dataset.handle=""}catch(e){}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
