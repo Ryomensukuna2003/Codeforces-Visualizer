@@ -153,7 +153,7 @@ export function StandParameters({
 
   const [nextContest, ...rest] = contests ?? [];
   const secondRow =
-    "flex min-h-[34px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5";
+    "flex min-h-[34px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5 max-md:min-h-[44px]";
 
   return (
     <>
@@ -188,7 +188,7 @@ export function StandParameters({
           already fetched, only the first one was ever shown. */}
       <div className="border-t border-hair">
         <div className="flex items-center justify-between gap-3 px-5 py-3">
-          <Label>Next contest</Label>
+          <Label className="shrink-0 whitespace-nowrap">Next contest</Label>
           {contests === null ? (
             <span className="flex h-[1.35em] items-center text-meta">
               <Bar className="h-3 w-28" />

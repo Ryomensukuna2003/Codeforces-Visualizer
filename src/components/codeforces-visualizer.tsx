@@ -537,19 +537,19 @@ export function CodeforcesVisualizerComponent() {
                   yourself. `weakTags` reads the submissions already in the
                   store — no new fetch, and specifically not the 5 MB problemset,
                   which `/` has never downloaded. The row is always reserved. */}
-              <div className="mt-4 min-h-8 sm:min-h-4">
+              <div className="mt-4 min-h-[44px] md:min-h-4">
                 {!subsReady ? (
                   <Bar className="h-3 w-56" />
                 ) : weakest ? (
                   <Link
                     href={`/problems?tag=${encodeURIComponent(weakest.tag)}`}
-                    className="group inline-flex items-baseline gap-2.5 text-meta"
+                    className="group inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-meta max-md:min-h-[44px] max-md:items-center"
                   >
                     <Label caps>Weakest</Label>
                     <span className="font-display font-bold text-foreground underline-offset-4 group-hover:underline">
                       {weakest.tag}
                     </span>
-                    <span className="font-mono tabular-nums text-faint">
+                    <span className="whitespace-nowrap font-mono tabular-nums text-faint">
                       {weakest.rate}% AC over {weakest.attempts} attempts
                     </span>
                     <span

@@ -181,7 +181,7 @@ export function ImprovementSuggestion({
         : "";
 
   const action =
-    "border border-rule px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40";
+    "border border-rule px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 max-md:min-h-[44px]";
 
   return (
     <div className="relative border-b border-rule">

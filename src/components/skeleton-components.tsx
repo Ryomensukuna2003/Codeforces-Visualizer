@@ -88,7 +88,7 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
             </>
           )}
         </div>
-        <div className="mt-4 min-h-8 sm:min-h-4">
+        <div className="mt-4 min-h-[44px] md:min-h-4">
           <Bar className="h-3 w-56" />
         </div>
       </div>
@@ -132,7 +132,7 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
           <div className="flex min-h-[34px] items-center border-t border-hair px-5 max-md:min-h-[44px]">
             <Bar className="h-3 w-40" />
           </div>
-          <div className="flex min-h-[34px] items-center border-t border-hair px-5 py-2.5">
+          <div className="flex min-h-[34px] items-center border-t border-hair px-5 py-2.5 max-md:min-h-[44px]">
             <Bar className="h-3 w-24" />
           </div>
         </div>
@@ -147,7 +147,7 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
       </div>
       <div className="px-5 pb-6 pt-4">
         <div className="mb-3 min-h-[1.35em] text-meta" />
-        <Bar className="h-[38px] w-56" />
+        <Bar className="h-[38px] w-56 max-md:h-[44px]" />
       </div>
     </div>
   </>
