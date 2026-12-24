@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
-import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { sameHandle, useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import { cachedGet, TTL } from "@/lib/api-cache";
 import { HANDLE_RE } from "@/lib/analytics";
@@ -85,13 +85,21 @@ function writeCompareUrl(a: string, b: string, onScreen: string) {
   window.history.replaceState(null, "", url);
 }
 
+function Who({ handle }: { handle: string }) {
+  return (
+    <span title={handle} className="inline-block max-w-[10ch] truncate align-bottom">
+      {handle}
+    </span>
+  );
+}
+
 function validHandle(value: string | null | undefined): string {
   const v = value?.trim() ?? "";
   return HANDLE_RE.test(v) ? v : "";
 }
 
 export default function ComparePage() {
-  const { username } = useUsernameStore() as { username: string };
+  const { username, myHandle } = useUsernameStore() as { username: string; myHandle: string };
 
   const [user1, setUser1] = useState("");
   const [user2, setUser2] = useState("");
@@ -131,8 +139,10 @@ export default function ComparePage() {
   // The sidebar's "add a rival" lands here — start from the handle already in view.
   useEffect(() => {
     if (!hydrated) return;
-    setUser1((prev) => prev || username);
-  }, [username, hydrated]);
+    setUser1((prev) => prev || myHandle || username);
+    if (!sameHandle(username, myHandle) && !new URLSearchParams(window.location.search).has("vs"))
+      setUser2((prev) => prev || username);
+  }, [username, myHandle, hydrated]);
 
   const run = async (a: string, b: string, fromUrl = false) => {
     setYou(null);
@@ -193,7 +203,7 @@ export default function ComparePage() {
     const p = new URLSearchParams(window.location.search);
     const vs = validHandle(p.get("vs"));
     if (!vs) return;
-    const a = validHandle(p.get("you")) || validHandle(p.get("handle")) || validHandle(username);
+    const a = validHandle(p.get("you")) || validHandle(p.get("handle")) || validHandle(myHandle) || validHandle(username);
     if (!a) return;
     setUser1(a);
     setUser2(vs);
@@ -347,6 +357,14 @@ export default function ComparePage() {
   }, [profiles, record, inReach.length, from, to]);
 
   const loaded = Boolean(profiles.you && profiles.rival);
+  const mine = sameHandle(loaded ? profiles.you.handle : user1.trim(), myHandle);
+  const nameA = <Who handle={profiles.you?.handle ?? ""} />;
+  const nameB = <Who handle={profiles.rival?.handle ?? ""} />;
+  const practiceTitle = mine
+    ? "What they have solved that you have not"
+    : `Solved by ${profiles.rival?.handle}, not by ${profiles.you?.handle}`;
+  const youLabel = mine ? "You" : nameA;
+  const themLabel = mine ? "Them" : nameB;
   const handleInput =
     "min-h-[44px] w-full bg-transparent font-display text-stat font-bold text-foreground placeholder:font-normal placeholder:text-faint";
 
@@ -375,7 +393,7 @@ export default function ComparePage() {
       <div className="flex flex-col items-stretch border-b border-rule sm:flex-row">
         <div className="field-cell flex-1 border-b border-hair px-5 py-4 sm:border-b-0 sm:border-r">
           <label htmlFor="user1" className="mb-2.5 block text-label font-medium text-faint">
-            You
+            {mine ? "You" : "First handle"}
           </label>
           <div className="flex items-baseline gap-3">
             <input
@@ -407,7 +425,7 @@ export default function ComparePage() {
 
         <div className="field-cell flex-1 border-t border-hair px-5 py-4 sm:border-t-0">
           <label htmlFor="user2" className="mb-2.5 block text-label font-medium text-faint">
-            Rival
+            {mine ? "Rival" : "Second handle"}
           </label>
           <div className="flex items-baseline gap-3">
             <input
@@ -550,7 +568,7 @@ export default function ComparePage() {
                   : "margin = worse rank ÷ better rank"
               }
             >
-              Contests you both entered
+              {mine ? "Contests you both entered" : "Contests both entered"}
             </FigCaption>
             {record.met ? (
               <div className="flex items-center py-2 pr-5">
@@ -561,11 +579,11 @@ export default function ComparePage() {
 
           {record.met ? (
             <>
-              <Table label="Contests you both entered">
+              <Table label={mine ? "Contests you both entered" : "Contests both entered"}>
                 <THead>
                   <TH first className="max-sm:hidden">Contest</TH>
-                  <TH className="w-[96px] max-sm:hidden">You</TH>
-                  <TH className="w-[96px] max-sm:hidden">Them</TH>
+                  <TH className="w-[96px] max-sm:hidden">{youLabel}</TH>
+                  <TH className="w-[96px] max-sm:hidden">{themLabel}</TH>
                   <TH className="w-[160px] max-sm:hidden">Margin</TH>
                   <TH className="w-[104px] max-sm:hidden">
                     <span className="sr-only">Timeline</span>
@@ -573,7 +591,7 @@ export default function ComparePage() {
                 </THead>
                 {contestRows.map((c) => (
                   <React.Fragment key={c.contestId}>
-                    <ContestRow c={c} open={openId === c.contestId} onToggle={() => toggleTimeline(c.contestId)} />
+                    <ContestRow c={c} you={youLabel} rival={themLabel} open={openId === c.contestId} onToggle={() => toggleTimeline(c.contestId)} />
                     {openContest?.contestId === c.contestId && openTimeline ? (
                       <div role="row">
                         <div role="cell">
@@ -606,15 +624,15 @@ export default function ComparePage() {
           {/* Tag ledger --------------------------------------------------- */}
           {ledger.length >= 3 ? (
             <>
-              <FigCaption aside="problems only one of you has solved">By topic</FigCaption>
-              <Table label="Problems only one of you has solved, by topic">
+              <FigCaption aside={mine ? "problems only one of you has solved" : "problems only one of the two has solved"}>By topic</FigCaption>
+              <Table label={mine ? "Problems only one of you has solved, by topic" : "Problems only one of the two has solved, by topic"}>
                 <THead>
                   <TH first>Tag</TH>
-                  <TH className="w-[64px] text-center sm:w-[86px]">Only you</TH>
+                  <TH className="w-[64px] text-center sm:w-[86px]">{mine ? "Only you" : <>Only {nameA}</>}</TH>
                   <TH className="hidden w-[160px] sm:flex">
                     <span className="sr-only">Balance</span>
                   </TH>
-                  <TH className="w-[64px] text-center sm:w-[96px]">Only them</TH>
+                  <TH className="w-[64px] text-center sm:w-[96px]">{mine ? "Only them" : <>Only {nameB}</>}</TH>
                   <TH className="hidden w-[70px] sm:flex">Both</TH>
                 </THead>
                 {ledger.map((r) => (
@@ -626,7 +644,7 @@ export default function ComparePage() {
 
           {/* Practice list ------------------------------------------------ */}
           <FigCaption aside={`${group(inReach.length)} in range · unrated problems excluded`}>
-            What they have solved that you have not
+            {practiceTitle}
           </FigCaption>
           <div className="flex flex-wrap border-b border-rule">
             <FilterCell stacked>
@@ -650,7 +668,7 @@ export default function ComparePage() {
 
           {visible.length ? (
             <>
-              <Table label="Problems they solved that you have not">
+              <Table label={practiceTitle}>
               <THead>
                 <TH first>Problem</TH>
                 <TH className="w-[56px]">Rating</TH>
@@ -688,7 +706,9 @@ export default function ComparePage() {
             <Notice>
               {diff.onlyTheirs.length
                 ? `Nothing between ${from} and ${to}. Widen the range.`
-                : "Nothing here they have solved that you have not."}
+                : mine
+                  ? "Nothing here they have solved that you have not."
+                  : `Nothing here ${profiles.rival?.handle} has solved that ${profiles.you?.handle} has not.`}
             </Notice>
           )}
         </>
@@ -699,7 +719,19 @@ export default function ComparePage() {
 
 /* Rows --------------------------------------------------------------------- */
 
-function ContestRow({ c, open, onToggle }: { c: SharedContest; open: boolean; onToggle: () => void }) {
+function ContestRow({
+  c,
+  you,
+  rival,
+  open,
+  onToggle,
+}: {
+  c: SharedContest;
+  you: React.ReactNode;
+  rival: React.ReactNode;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const won = c.outcome === 1;
   const drawn = c.outcome === 0;
   // log10 over four decades: 264x fills about 60 % and 4601x about 92 % of the half track.
@@ -738,7 +770,7 @@ function ContestRow({ c, open, onToggle }: { c: SharedContest; open: boolean; on
           won ? "font-semibold text-foreground" : "text-muted-foreground"
         )}
       >
-        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">You</span>#
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">{you}</span>#
         {group(c.youRank)}
       </TD>
       <TD
@@ -747,7 +779,7 @@ function ContestRow({ c, open, onToggle }: { c: SharedContest; open: boolean; on
           !won && !drawn ? "font-semibold text-alert" : "text-muted-foreground"
         )}
       >
-        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">Them</span>#
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">{rival}</span>#
         {group(c.rivalRank)}
       </TD>
       <TD className="gap-3 max-sm:px-0 sm:w-[160px]">

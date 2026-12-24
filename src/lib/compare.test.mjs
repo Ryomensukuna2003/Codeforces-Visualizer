@@ -288,3 +288,23 @@ for (const bad of [undefined, null, {}, { result: "no" }, [], 7])
 assert.equal(timelineSentence(empty, "x", "y"), "");
 
 console.log("compare: timeline marks, order, first solver, sentence — ok");
+
+/* neutral verdict ---------------------------------------------------------- */
+
+const neutralBase = {
+  you: "tourist", rival: "Benq", youRating: 1500, rivalRating: 1700,
+  record: rec, reachCount: 801, reachFrom: 1500, reachTo: 1800,
+};
+assert.equal(
+  text(buildH2HVerdict({ ...neutralBase, neutral: true })),
+  `tourist has met Benq in 3 rated contests and finished ahead in ${rec.won} — ${rec.winRate}%. tourist is 200 behind on rating today. Benq has solved 801 problems between 1500 and 1800 that tourist has not.`
+);
+assert.equal(text(buildH2HVerdict(neutralBase)), text(buildH2HVerdict({ ...neutralBase, neutral: false })), "default stays second person");
+const neutralNever = text(buildH2HVerdict({ ...neutralBase, record: never, reachCount: 0, neutral: true }));
+assert.ok(neutralNever.startsWith("tourist has never been in the same rated contest as Benq. On paper tourist is 200 behind on rating"), neutralNever);
+assert.ok(neutralNever.endsWith("Nothing Benq has solved in tourist's 1500–1800 range is new to tourist."), neutralNever);
+assert.ok(!/\b(you|your|they|them)\b/i.test(neutralNever), "no second or third person pronouns");
+assert.ok(
+  text(buildH2HVerdict({ ...neutralBase, youRating: 1700, neutral: true })).includes("tourist is level on rating today."),
+);
+console.log("compare: neutral verdict names both handles — ok");

@@ -342,21 +342,31 @@ export function buildH2HVerdict(params: {
   reachCount: number;
   reachFrom: number;
   reachTo: number;
+  /** Name both handles instead of saying "you" and "they". */
+  neutral?: boolean;
 }): VerdictPart[] {
-  const { you, rival, youRating, rivalRating, record, reachCount, reachFrom, reachTo } = params;
+  const { you, rival, youRating, rivalRating, record, reachCount, reachFrom, reachTo, neutral } = params;
   const parts: VerdictPart[] = [];
   const gap = Math.abs(youRating - rivalRating);
   const ahead = youRating > rivalRating;
+  const be = neutral ? " is " : " are ";
+  const have = neutral ? " has " : " have ";
+  const subject = (cap: boolean): VerdictPart[] =>
+    neutral ? [{ text: you, bold: true }] : [{ text: cap ? "You" : "you" }];
 
   if (record.met === 0) {
-    parts.push({ text: `You have never been in the same rated contest as ` });
+    parts.push(...subject(true));
+    parts.push({ text: `${have}never been in the same rated contest as ` });
     parts.push({ text: rival, bold: true });
-    parts.push({ text: ". On paper you are " });
+    parts.push({ text: ". On paper " });
+    parts.push(...subject(false));
+    parts.push({ text: be });
     parts.push({ text: String(gap), bold: true, accent: !ahead });
     parts.push({ text: ahead ? " ahead on rating" : " behind on rating" });
     parts.push({ text: ", and there is no head-to-head record to read. " });
   } else {
-    parts.push({ text: "You have met " });
+    parts.push(...subject(true));
+    parts.push({ text: `${have}met ` });
     parts.push({ text: rival, bold: true });
     parts.push({ text: " in " });
     parts.push({ text: String(record.met), bold: true });
@@ -365,19 +375,26 @@ export function buildH2HVerdict(params: {
     parts.push({ text: String(record.won), bold: true, accent: record.winRate < 50 });
     parts.push({ text: ` — ${record.winRate}%. ` });
 
+    parts.push(...subject(true));
     if (gap > 0) {
-      parts.push({ text: "You are " });
+      parts.push({ text: be });
       parts.push({ text: String(gap), bold: true, accent: !ahead });
       parts.push({ text: ahead ? " ahead on rating today. " : " behind on rating today. " });
     } else {
-      parts.push({ text: "You are level on rating today. " });
+      parts.push({ text: `${be}level on rating today. ` });
     }
   }
 
   if (reachCount > 0) {
-    parts.push({ text: "They have solved " });
+    if (neutral) parts.push({ text: rival, bold: true });
+    else parts.push({ text: "They" });
+    parts.push({ text: `${have}solved ` });
     parts.push({ text: String(reachCount), bold: true });
-    parts.push({ text: ` problems between ${reachFrom} and ${reachTo} that you have not.` });
+    parts.push({ text: ` problems between ${reachFrom} and ${reachTo} that ` });
+    parts.push(...subject(false));
+    parts.push({ text: `${have}not.` });
+  } else if (neutral) {
+    parts.push({ text: `Nothing ${rival} has solved in ${you}'s ${reachFrom}–${reachTo} range is new to ${you}.` });
   } else {
     parts.push({ text: `Nothing they have solved in your ${reachFrom}–${reachTo} range is new to you.` });
   }
