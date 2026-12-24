@@ -12,18 +12,18 @@ import { FigCaption } from "@/components/dossier/primitives";
 const linkClass =
   "text-muted-foreground underline underline-offset-4 hover:text-foreground max-md:inline-flex max-md:min-h-[44px] max-md:items-center";
 
-const labelCol = "w-7 shrink-0 sm:w-[220px]";
-const ratingCol = "hidden w-[42px] shrink-0 sm:block";
+const labelCol = "w-7 shrink-0 sm:w-[140px] lg:w-[220px]";
+const ratingCol = "hidden w-[42px] shrink-0 lg:block";
 const resultCol = "w-[96px] shrink-0";
 
 function Handle({ children }: { children: string }) {
   return <span className="inline-block max-w-[14ch] truncate align-bottom">{children}</span>;
 }
 
-function LegendItem({ swatch, children }: { swatch: string; children: React.ReactNode }) {
+function LegendItem({ swatch, children }: { swatch?: string; children: React.ReactNode }) {
   return (
     <span className="mr-3 inline-flex items-center">
-      <span className={cn("mr-[5px] inline-block h-2 w-2", swatch)} />
+      {swatch ? <span className={cn("mr-[5px] inline-block h-2 w-2", swatch)} /> : null}
       {children}
     </span>
   );
@@ -42,14 +42,14 @@ function Track({
     <div className={cn("relative h-3.5 border-l border-hair bg-track", duration === null && "animate-pulse")}>
       {duration === null
         ? null
-        : side.marks.map((m, i) => (
+        : [...side.marks].sort((a, b) => Number(a.ok) - Number(b.ok)).map((m, i) => (
             <div
               key={i}
               className={cn(
                 "absolute w-[3px]",
                 m.ok ? cn("inset-y-0", accepted) : "bottom-0 h-1.5 bg-red-500"
               )}
-              style={{ left: `${Math.min(100, Math.max(0, (m.at / duration) * 100))}%` }}
+              style={{ left: `min(${Math.min(100, Math.max(0, (m.at / duration) * 100))}%, calc(100% - 3px))` }}
             />
           ))}
     </div>
@@ -61,12 +61,14 @@ function Result({ handle, side, leads }: { handle: string; side: TimelineSide; l
   const lost = side.solvedAt === null && side.marks.length > 0;
   return (
     <span
-      aria-label={`${handle}: ${label}`}
       className={cn(
         lost ? "text-alert" : leads ? "font-semibold text-foreground" : "text-muted-foreground"
       )}
     >
-      {text}
+      <span aria-hidden>{text}</span>
+      <span className="sr-only">
+        {handle}: {label}
+      </span>
     </span>
   );
 }
@@ -89,7 +91,11 @@ export function CompareTimeline({
   analysisHref: string | null;
 }) {
   const summary = timelineSentence(timeline, you, rival);
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const ticks: number[] = [];
+  if (duration !== null) {
+    const step = duration > 7200 ? 3600 : 1800;
+    for (let t = 0; t <= duration; t += step) ticks.push(t);
+  }
 
   const legend = (
     <>
@@ -100,6 +106,7 @@ export function CompareTimeline({
         <Handle>{rival}</Handle>, lower track
       </LegendItem>
       <LegendItem swatch="bg-red-500">failed</LegendItem>
+      <LegendItem>−N, not solved after N failed</LegendItem>
     </>
   );
 
@@ -122,8 +129,11 @@ export function CompareTimeline({
             {timeline.rows.map((r) => (
               <li
                 key={r.index}
-                className="flex min-h-[44px] items-center gap-3.5 border-b border-hair px-5"
+                className="flex min-h-[44px] items-center gap-3.5 border-b border-hair px-5 max-sm:flex-wrap max-sm:gap-y-1 max-sm:pb-2"
               >
+                <span aria-hidden className="basis-full truncate pt-2 text-label text-faint sm:hidden">
+                  {r.name}
+                </span>
                 <span
                   className={cn(labelCol, "truncate text-meta text-foreground")}
                   title={`${r.index}. ${r.name}`}
@@ -154,12 +164,20 @@ export function CompareTimeline({
           <div aria-hidden className="mb-3 mt-1.5 flex gap-3.5 px-5">
             <span className={labelCol} />
             <span className={ratingCol} />
-            <div className="relative flex min-w-0 flex-1 text-label tabular-nums text-faint">
-              {ticks.map((f, i) => (
-                <span key={f} className={i === ticks.length - 1 ? "absolute right-0" : "flex-1"}>
-                  {duration === null ? "—" : hourClock(duration * f)}
-                </span>
-              ))}
+            <div className="relative h-3 min-w-0 flex-1 text-label tabular-nums text-faint">
+              {duration === null ? (
+                <span className="absolute left-0 top-0">—</span>
+              ) : (
+                ticks.map((t) => (
+                  <span
+                    key={t}
+                    className={cn("absolute top-0", t === duration && "right-0")}
+                    style={t === duration ? undefined : { left: `${(t / duration) * 100}%` }}
+                  >
+                    {hourClock(t)}
+                  </span>
+                ))
+              )}
             </div>
             <span className={resultCol} />
           </div>
