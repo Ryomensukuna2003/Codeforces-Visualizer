@@ -9,18 +9,21 @@ export const sameHandle = (a: string, b: string) =>
 
 /**
  * Version 0 stored `{ username }`. That handle may be one the visitor only
- * looked at; it becomes `myHandle` anyway, and the dialog can change it.
+ * looked at, so it is not trusted as their own: it is kept as `unconfirmed`,
+ * opens on each visit, and becomes `myHandle` only when the visitor says so.
  */
 export function migrateStoredHandle(
   persisted: unknown,
   version: number,
   isHandle: (value: string) => boolean
-): { myHandle: string } {
+): { myHandle: string; unconfirmed: string } {
+  const p = (persisted ?? {}) as Record<string, unknown>;
   if (version >= HANDLE_STORE_VERSION) {
-    const mine = (persisted as { myHandle?: unknown } | null)?.myHandle;
-    return { myHandle: typeof mine === "string" ? mine : "" };
+    return {
+      myHandle: typeof p.myHandle === "string" ? p.myHandle : "",
+      unconfirmed: typeof p.unconfirmed === "string" ? p.unconfirmed : "",
+    };
   }
-  const old = (persisted as { username?: unknown } | null)?.username;
-  const trimmed = typeof old === "string" ? old.trim() : "";
-  return { myHandle: isHandle(trimmed) ? trimmed : "" };
+  const trimmed = typeof p.username === "string" ? p.username.trim() : "";
+  return { myHandle: "", unconfirmed: isHandle(trimmed) ? trimmed : "" };
 }

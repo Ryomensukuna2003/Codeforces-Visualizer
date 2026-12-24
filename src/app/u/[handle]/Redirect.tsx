@@ -8,6 +8,9 @@ export function Redirect({ handle }: { handle: string }) {
   const target = `/?handle=${encodeURIComponent(handle)}`;
 
   React.useEffect(() => {
+    try {
+      sessionStorage.setItem("cfstats.opened", "1");
+    } catch {}
     countMetric("shared:opened");
     window.location.replace(target);
   }, [target]);

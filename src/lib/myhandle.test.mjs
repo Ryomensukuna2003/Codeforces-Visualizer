@@ -17,11 +17,13 @@ assert.equal(sameHandle("Benq", "benq"), true);
 assert.equal(sameHandle("", ""), false);
 assert.equal(sameHandle("a", "b"), false);
 
-assert.deepEqual(migrateStoredHandle({ username: " Benq " }, 0, isHandle), { myHandle: "Benq" });
-assert.deepEqual(migrateStoredHandle({ username: "a&b" }, 0, isHandle), { myHandle: "" });
-assert.deepEqual(migrateStoredHandle({ username: 5 }, 0, isHandle), { myHandle: "" });
-assert.deepEqual(migrateStoredHandle(null, 0, isHandle), { myHandle: "" });
-assert.deepEqual(migrateStoredHandle({ myHandle: "x" }, 1, isHandle), { myHandle: "x" });
+assert.deepEqual(migrateStoredHandle({ username: "Benq" }, 0, isHandle), { myHandle: "", unconfirmed: "Benq" });
+assert.deepEqual(migrateStoredHandle({ username: " Benq " }, 0, isHandle), { myHandle: "", unconfirmed: "Benq" });
+assert.deepEqual(migrateStoredHandle({ username: "a&b" }, 0, isHandle), { myHandle: "", unconfirmed: "" });
+assert.deepEqual(migrateStoredHandle({ username: 5 }, 0, isHandle), { myHandle: "", unconfirmed: "" });
+assert.deepEqual(migrateStoredHandle(null, 0, isHandle), { myHandle: "", unconfirmed: "" });
+assert.deepEqual(migrateStoredHandle({ myHandle: "x", unconfirmed: "y" }, 1, isHandle), { myHandle: "x", unconfirmed: "y" });
+assert.deepEqual(migrateStoredHandle({ myHandle: "x" }, 1, isHandle), { myHandle: "x", unconfirmed: "" });
 
 function makeStorage(initial) {
   const data = new Map(initial ? [["cfstats.handle", initial]] : []);
@@ -39,7 +41,8 @@ function makeStore(storage, fromUrl = "") {
       (set) => ({
         username: "",
         myHandle: "",
-        setMyHandle: (h) => set({ myHandle: h, username: h }),
+        unconfirmed: "",
+        setMyHandle: (h) => set({ myHandle: h, unconfirmed: "", username: h }),
         setUsername: (h) => set({ username: h }),
       }),
       {
@@ -53,47 +56,59 @@ function makeStore(storage, fromUrl = "") {
           removeItem: (n) => storage.removeItem(n),
         },
         version: HANDLE_STORE_VERSION,
-        partialize: (s) => ({ myHandle: s.myHandle }),
+        partialize: (s) => ({ myHandle: s.myHandle, unconfirmed: s.unconfirmed }),
         migrate: (p, v) => migrateStoredHandle(p, v, isHandle),
         merge: (persisted, current) => {
-          const stored = persisted?.myHandle;
-          const myHandle = typeof stored === "string" && isHandle(stored) ? stored : "";
-          return { ...current, myHandle, username: fromUrl || myHandle };
+          const ok = (v) => (typeof v === "string" && isHandle(v) ? v : "");
+          const myHandle = ok(persisted?.myHandle);
+          const unconfirmed = ok(persisted?.unconfirmed);
+          return { ...current, myHandle, unconfirmed, username: fromUrl || myHandle || unconfirmed };
         },
       }
     )
   );
 }
 
-// Old shape is migrated and rewritten on load.
+const stored = (storage) => JSON.parse(storage.getItem("cfstats.handle"));
+
+// Old shape: not trusted as mine, opens every visit, rewritten on load.
 {
   const storage = makeStorage(JSON.stringify({ state: { username: "Benq" }, version: 0 }));
   const store = makeStore(storage);
-  assert.equal(store.getState().myHandle, "Benq");
-  assert.equal(store.getState().username, "Benq");
-  assert.deepEqual(JSON.parse(storage.getItem("cfstats.handle")), {
-    state: { myHandle: "Benq" },
-    version: 1,
-  });
-}
-
-// An unversioned legacy record has no `version` number: it is not migrated, and is ignored safely.
-{
-  const storage = makeStorage(JSON.stringify({ state: { username: "Benq" } }));
-  const store = makeStore(storage);
   assert.equal(store.getState().myHandle, "");
+  assert.equal(store.getState().unconfirmed, "Benq");
+  assert.equal(store.getState().username, "Benq");
+  assert.deepEqual(stored(storage), { state: { myHandle: "", unconfirmed: "Benq" }, version: 1 });
+
+  // A second visit reads the rewritten record and still opens Benq.
+  const again = makeStore(storage);
+  assert.equal(again.getState().username, "Benq");
+  assert.equal(again.getState().myHandle, "");
+
+  // Claiming it clears `unconfirmed`.
+  again.getState().setMyHandle("Benq");
+  assert.deepEqual(stored(storage).state, { myHandle: "Benq", unconfirmed: "" });
 }
 
 // A current record loads as is, and the URL handle wins for what is on screen only.
 {
-  const storage = makeStorage(JSON.stringify({ state: { myHandle: "me" }, version: 1 }));
+  const storage = makeStorage(JSON.stringify({ state: { myHandle: "me", unconfirmed: "" }, version: 1 }));
   const store = makeStore(storage, "tourist");
   assert.equal(store.getState().myHandle, "me");
   assert.equal(store.getState().username, "tourist");
   store.getState().setUsername("Benq");
-  assert.equal(JSON.parse(storage.getItem("cfstats.handle")).state.myHandle, "me");
+  assert.equal(stored(storage).state.myHandle, "me");
   store.getState().setMyHandle("you");
-  assert.deepEqual(JSON.parse(storage.getItem("cfstats.handle")).state, { myHandle: "you" });
+  assert.deepEqual(stored(storage).state, { myHandle: "you", unconfirmed: "" });
+}
+
+// The URL handle wins over an unconfirmed one, and does not erase it.
+{
+  const storage = makeStorage(JSON.stringify({ state: { myHandle: "", unconfirmed: "Benq" }, version: 1 }));
+  const store = makeStore(storage, "tourist");
+  assert.equal(store.getState().username, "tourist");
+  store.getState().setUsername("x");
+  assert.equal(stored(storage).state.unconfirmed, "Benq");
 }
 
 // Empty storage: the URL handle is shown, nothing is stored as mine.
@@ -106,8 +121,10 @@ function makeStore(storage, fromUrl = "") {
 
 // A stored handle that is not well formed is dropped.
 {
-  const storage = makeStorage(JSON.stringify({ state: { myHandle: "a&b" }, version: 1 }));
-  assert.equal(makeStore(storage).getState().myHandle, "");
+  const storage = makeStorage(JSON.stringify({ state: { myHandle: "a&b", unconfirmed: "c d" }, version: 1 }));
+  const s = makeStore(storage).getState();
+  assert.equal(s.myHandle, "");
+  assert.equal(s.unconfirmed, "");
 }
 
 console.log("myhandle.test.mjs: ok");

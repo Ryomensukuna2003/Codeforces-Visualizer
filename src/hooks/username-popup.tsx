@@ -64,7 +64,9 @@ export default function UsernamePopup() {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          opener.current?.focus();
+          const el = opener.current;
+          if (el && el.isConnected) el.focus();
+          else document.getElementById('main')?.focus();
         }}
       >
         <DialogHeader>
