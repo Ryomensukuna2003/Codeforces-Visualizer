@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { postQuietly, useStore } from "./Providers/fetchAPI";
+import { countMetric, postQuietly, useStore } from "./Providers/fetchAPI";
 import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
@@ -354,6 +354,30 @@ export function CodeforcesVisualizerComponent() {
     TagStatistics,
   ]);
 
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copyLink = async () => {
+    if (!profile) return;
+    const url = `${location.origin}/u/${profile.handle}`;
+    try {
+      if (typeof navigator.share === "function" && window.matchMedia("(max-width: 767px)").matches) {
+        await navigator.share({ title: `${profile.handle} on CF Stats`, url });
+        countMetric("share:copied");
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      countMetric("share:copied");
+      setCopied(true);
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
+      window.prompt("Copy this link", url);
+    }
+  };
+
   const action =
     "mt-4 border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
 
@@ -406,13 +430,7 @@ export function CodeforcesVisualizerComponent() {
             {/* Responses are cached for five minutes, so the timestamp doubles as
                 the way out of stale data. The status is its own block under
                 640 px, so the eyebrow is two lines in every state. */}
-            <button
-              type="button"
-              onClick={() => fetchData(username, true)}
-              disabled={isLoading || !subsReady}
-              title="Refetch from Codeforces"
-              className="mb-4 block text-left text-label transition-colors hover:text-muted-foreground disabled:opacity-50"
-            >
+            <div className="mb-4 text-label">
               <Label caps className="block">
                 Codeforces dossier
                 <span className="block sm:inline">
@@ -424,12 +442,31 @@ export function CodeforcesVisualizerComponent() {
                   ) : (
                     <>
                       updated {sinceLabel(fetchedAt, now)}
-                      <span className="ml-2 underline underline-offset-2">↻ refresh</span>
+                      <button
+                        type="button"
+                        onClick={() => fetchData(username, true)}
+                        title="Refetch from Codeforces"
+                        className="ml-2 uppercase underline underline-offset-2 transition-colors hover:text-muted-foreground"
+                      >
+                        ↻ refresh
+                      </button>
+                      {unrated ? null : (
+                        <button
+                          type="button"
+                          onClick={copyLink}
+                          className="ml-3 inline-block min-w-[11ch] text-left uppercase underline underline-offset-2 transition-colors hover:text-muted-foreground"
+                        >
+                          {copied ? "link copied" : "copy link"}
+                        </button>
+                      )}
                     </>
                   )}
                 </span>
               </Label>
-            </button>
+              <span role="status" className="sr-only">
+                {copied ? "Link copied" : ""}
+              </span>
+            </div>
             <h1 className="break-words font-display text-title font-bold text-foreground sm:text-display">
               {userData.handle}
             </h1>
