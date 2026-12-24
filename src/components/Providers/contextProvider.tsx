@@ -52,6 +52,10 @@ function writeUrl(username: string) {
   if (username) url.searchParams.set("handle", username);
   else url.searchParams.delete("handle");
   window.history.replaceState(null, "", url);
+  // HANDLE_SCRIPT sets this once per load; `.handle-hidden` and `.handle-shown`
+  // read it, so a handle entered later must update it too.
+  if (username) document.documentElement.dataset.handle = "";
+  else delete document.documentElement.dataset.handle;
 }
 
 const validHandle = (v: unknown): string => (typeof v === "string" && HANDLE_RE.test(v) ? v : "");

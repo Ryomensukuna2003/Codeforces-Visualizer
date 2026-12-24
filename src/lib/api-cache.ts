@@ -10,7 +10,9 @@
  * contexts and can throw when the browser is set to block site data.
  */
 
-const CACHE_NAME = "cf-api-v1";
+const CACHE_NAME = "cf-api-v2";
+const OLD_CACHE_NAMES = ["cf-api-v1"];
+let oldDropped = false;
 /** Written on the cached copy so we can age it out ourselves. */
 const STAMP = "x-cached-at";
 
@@ -28,6 +30,10 @@ export const TTL = {
 async function openStore(): Promise<Cache | null> {
   if (typeof caches === "undefined") return null;
   try {
+    if (!oldDropped) {
+      oldDropped = true;
+      for (const name of OLD_CACHE_NAMES) caches.delete(name).catch(() => {});
+    }
     return await caches.open(CACHE_NAME);
   } catch {
     return null;
