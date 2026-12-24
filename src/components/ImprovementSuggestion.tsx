@@ -184,7 +184,7 @@ export function ImprovementSuggestion({
     "border border-rule px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:opacity-40 max-md:min-h-[44px]";
 
   return (
-    <div className="relative border-b border-rule">
+    <div className="relative overflow-visible border-b border-rule">
       <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-hair px-5 py-2.5">
         <span className="text-meta font-medium text-muted-foreground">
           What to work on next
@@ -193,9 +193,14 @@ export function ImprovementSuggestion({
       </div>
 
       <div className="px-5 pb-6 pt-4">
-        <p role="status" className="mb-3 min-h-[1.35em] text-meta text-muted-foreground">
+        <p role="status" className="sr-only">
           {status}
         </p>
+        {status ? (
+          <p aria-hidden className="mb-3 text-meta text-muted-foreground">
+            {status}
+          </p>
+        ) : null}
         {suggestion && saved ? (
           <>
             {!fresh && (
@@ -224,7 +229,7 @@ export function ImprovementSuggestion({
                 : "Reading submissions…"}
         </button>
         {!suggestion && !waiting && (
-          <div className="absolute -bottom-1 right-10 z-10">
+          <div className="absolute bottom-0 right-10 z-10 hidden sm:block">
             <SleepingCat />
           </div>
         )}
