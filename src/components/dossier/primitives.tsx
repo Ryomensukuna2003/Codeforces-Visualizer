@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { loadFailureText } from "@/lib/dossier";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 
@@ -206,6 +208,10 @@ export function FigCaption({
 
 /* Table ------------------------------------------------------------------- */
 
+/** Table roles only make sense inside a `Table`; outside one they fail axe. */
+const InTable = React.createContext(false);
+const useTableRole = (role: string) => (React.useContext(InTable) ? role : undefined);
+
 export function Table({
   label,
   children,
@@ -217,20 +223,63 @@ export function Table({
 }) {
   return (
     <div role="table" aria-label={label} className={className}>
-      {children}
+      <InTable.Provider value>{children}</InTable.Provider>
     </div>
   );
 }
 
 export function Row({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
-  return <div role="row" className={cn(rowClass, className)} {...props} />;
+  return (
+    <div
+      role={useTableRole("row")}
+      className={cn(rowClass, "relative max-md:min-h-[44px]", className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * The one link of a clickable row: it wraps the name text, and its overlay
+ * covers the whole `Row`. Nothing between `Row` and `RowLink` may be positioned
+ * (relative, transform, filter, contain, content-visibility), or the overlay
+ * shrinks to that box. Other controls in the row sit in their own cell with
+ * `relative z-10`.
+ */
+export function RowLink({
+  href,
+  external,
+  className,
+  children,
+}: {
+  href: string;
+  external?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const cls = cn(
+    "after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foreground",
+    className
+  );
+  if (external) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>
+        {children}
+        <span className="sr-only">, opens Codeforces</span>
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={cls}>
+      {children}
+    </Link>
+  );
 }
 
 /** Column headers stay put on 100-row pages. */
 export function THead({ children }: { children: React.ReactNode }) {
   return (
-    <div role="rowgroup" className="sticky top-0 z-10 border-b border-rule bg-inset">
-      <div role="row" className="flex items-stretch">
+    <div role={useTableRole("rowgroup")} className="sticky top-0 z-10 border-b border-rule bg-inset">
+      <div role={useTableRole("row")} className="flex items-stretch">
         {children}
       </div>
     </div>
@@ -248,7 +297,7 @@ export function TH({
 }) {
   return (
     <div
-      role="columnheader"
+      role={useTableRole("columnheader")}
       className={cn(
         "flex items-center py-2.5 text-label font-medium uppercase text-faint",
         first ? "flex-1 px-5" : "shrink-0 justify-center px-2",
@@ -278,7 +327,7 @@ export function TD({
 }) {
   return (
     <div
-      role="cell"
+      role={useTableRole("cell")}
       className={cn(
         "flex items-center",
         // Data cells never wrap — a two-line date in a one-line row reads as a
@@ -360,10 +409,15 @@ export function BoxTabs<T extends string>({
   options,
   value,
   onChange,
+  disabled,
+  titles,
 }: {
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
+  /** Options shown but not choosable yet, e.g. a window with no baseline. */
+  disabled?: readonly T[];
+  titles?: Partial<Record<T, string>>;
 }) {
   return (
     <div className="flex border border-field">
@@ -373,8 +427,10 @@ export function BoxTabs<T extends string>({
           type="button"
           onClick={() => onChange(opt)}
           aria-pressed={opt === value}
+          disabled={disabled?.includes(opt)}
+          title={titles?.[opt]}
           className={cn(
-            "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]",
+            "px-3 py-2 text-meta transition-colors max-md:min-h-[44px] disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent",
             i > 0 && "border-l border-field",
             opt === value
               ? "bg-foreground font-medium text-background"
@@ -529,14 +585,14 @@ export function EmptyOrLoading({
   return <Notice>{filtered ?? empty}</Notice>;
 }
 
-const actionButton =
+export const actionButton =
   "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
 
 /** Shown where a failed part would have drawn; Try again refetches only the failed parts. */
 export function PartFailed({ text, className }: { text: string; className?: string }) {
   const retry = useStore((s: any) => s.retry) as () => void;
   return (
-    <div className={className ?? "flex flex-col items-center gap-3"}>
+    <div className={className ?? "flex flex-col items-start gap-3"}>
       <p>{text}</p>
       <button type="button" onClick={retry} className={actionButton}>
         Try again
@@ -567,19 +623,20 @@ export function DataFailed({
   handle,
   onRetry,
   onChangeHandle,
+  text,
 }: {
   error: string;
   handle: string;
   onRetry: () => void;
   onChangeHandle: () => void;
+  /** Overrides the default message, for pages that need their own wording. */
+  text?: string;
 }) {
   const badHandle = error === "Username is not Valid";
   return (
     <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
-      <p className="max-w-[62ch]">
-        {badHandle
-          ? `Codeforces has no user named ${handle}. Check the spelling.`
-          : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute."}
+      <p className="max-w-[62ch] break-words">
+        {text ?? loadFailureText(error, handle)}
       </p>
       <button
         type="button"

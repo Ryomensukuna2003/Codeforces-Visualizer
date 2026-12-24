@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
-import { deltaSince } from "./progress";
+import { deltaSince, windowStart } from "./progress";
 
 /**
  * tailwind-merge has to be told about the seven named type steps.
@@ -292,7 +292,7 @@ export function deltaLast30d(allRating: any): number | null {
 }
 
 const last30 = (allRating: any) =>
-  deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600);
+  deltaSince(ratingsOf(allRating), windowStart(Math.floor(Date.now() / 1000), 30));
 
 const netDelta = (d: ReturnType<typeof last30>) =>
   !d || d.firstOnly ? null : d.delta;
