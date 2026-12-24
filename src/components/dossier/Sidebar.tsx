@@ -5,12 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRightLeft } from "lucide-react";
 import { ModeToggle, ThemeRow } from "@/components/ui/toggle";
-import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { sameHandle, useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 import { NAV, withHandle } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
 import { ScrollStrip } from "./ScrollStrip";
+import { useBackToMine } from "./ViewingBar";
 
 export const HANDLE_ROUTES: readonly string[] = [
   "/",
@@ -36,10 +37,10 @@ const navHref = (href: string, handle: string) =>
  */
 export function DossierSidebar() {
   const pathname = usePathname();
-  const { username, setUsernamePopupisopen } = useUsernameStore() as unknown as {
-    username: string;
-    setUsernamePopupisopen: (isOpen: boolean) => void;
-  };
+  const { username, myHandle, openHandleDialog } = useUsernameStore();
+  const backToMine = useBackToMine();
+  const mine = sameHandle(username, myHandle);
+  const other = !!username && !mine;
   const { userInfoData } = useStore() as unknown as { userInfoData: any };
   const rating = userInfoData?.result?.[0]?.rating;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -92,7 +93,14 @@ export function DossierSidebar() {
         {/* Handle sits inline on mobile, in its own block on desktop */}
         <button
           type="button"
-          onClick={() => setUsernamePopupisopen(true)}
+          onClick={() => openHandleDialog(username ? "view" : "mine")}
+          aria-label={
+            !username
+              ? undefined
+              : mine
+              ? `Your handle, ${username}. Look up another.`
+              : `Viewing ${username}. Look up another.`
+          }
           className="flex min-h-[44px] min-w-0 items-center gap-2 px-3 text-left transition-colors hover:bg-rowhover md:hidden"
         >
           <span className="truncate text-meta text-foreground">
@@ -118,10 +126,10 @@ export function DossierSidebar() {
 
       <button
         type="button"
-        onClick={() => setUsernamePopupisopen(true)}
+        onClick={() => openHandleDialog(username ? "view" : "mine")}
         className="hidden border-b border-hair px-[18px] pb-3 pt-3.5 text-left transition-colors hover:bg-rowhover md:block"
       >
-        <Label className="mb-2 block">Viewing</Label>
+        <Label className="mb-2 block">{mine ? "Your handle" : "Viewing"}</Label>
         <div className="flex items-baseline gap-2">
           <span className="truncate text-body text-foreground">
             {username || "set a handle"}
@@ -133,6 +141,16 @@ export function DossierSidebar() {
           ) : null}
         </div>
       </button>
+
+      {other ? (
+        <button
+          type="button"
+          onClick={myHandle ? backToMine : () => openHandleDialog("mine")}
+          className="hidden w-full border-b border-hair px-[18px] py-3 text-left text-meta text-muted-foreground underline underline-offset-4 transition-colors hover:bg-rowhover hover:text-foreground md:block"
+        >
+          {myHandle ? "Back to yours" : "Set your handle"}
+        </button>
+      ) : null}
 
       <ScrollStrip
         as="nav"

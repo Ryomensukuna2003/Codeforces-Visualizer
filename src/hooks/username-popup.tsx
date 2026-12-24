@@ -12,9 +12,24 @@ export default function UsernamePopup() {
   const [temp, setTemp] = useState('');
   const [error, setError] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const { username, setUsername, UsernamePopupisopen, setUsernamePopupisopen } = useUsernameStore() as { username: string; setUsername: (username: string) => void; UsernamePopupisopen: boolean; setUsernamePopupisopen: (isOpen: boolean) => void; };
+  const input = useRef<HTMLInputElement | null>(null);
+  const {
+    myHandle,
+    setUsername,
+    setMyHandle,
+    handleDialogMode: mode,
+    openHandleDialog,
+    UsernamePopupisopen,
+    setUsernamePopupisopen,
+  } = useUsernameStore();
   const { fetchData } = useStore() as {
     fetchData: (username: string) => void;
+  };
+
+  const close = () => {
+    setTemp('');
+    setError(false);
+    setUsernamePopupisopen(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -25,25 +40,19 @@ export default function UsernamePopup() {
       setError(true);
       return;
     }
-    setUsername(handle);
+    if (mode === 'mine') setMyHandle(handle);
+    else setUsername(handle);
     fetchData(handle);
-    setUsernamePopupisopen(false);
+    close();
   };
 
-  // This dialog now has exactly one job: switching handles from the sidebar's
-  // "Viewing" block. It used to double as the front door — forced open whenever
-  // `username === ""` and undismissable in that state — which made a modal with
-  // no close control the first thing every new visitor met. `/` renders the
-  // landing page in that case instead, so there is always something behind this
-  // to return to, and it is always dismissable.
+  const mine = mode === 'mine';
+
   return (
     <Dialog
       open={UsernamePopupisopen}
       onOpenChange={(open) => {
-        if (!open) {
-          setError(false);
-          setUsernamePopupisopen(false);
-        }
+        if (!open) close();
       }}
     >
       <DialogContent
@@ -62,16 +71,19 @@ export default function UsernamePopup() {
           {/* Radix needs a title for the dialog to have an accessible name; the
               app calls this a handle everywhere else, so this does too. */}
           <DialogTitle>
-            Whose dossier?
+            {mine ? 'Your handle' : 'Whose dossier?'}
           </DialogTitle>
           <DialogDescription id="username-dialog-description" className="text-meta text-muted-foreground">
-            Enter a Codeforces handle.
+            {mine
+              ? 'Enter your Codeforces handle. This browser remembers it.'
+              : `Enter any Codeforces handle.${myHandle ? ' Your own handle stays saved.' : ''}`}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="relative pb-4">
             <FloatingLabelInput
               id="floating-demo"
+              ref={input}
               label="Handle"
               className="block caret-primary username-dialog-input max-md:min-h-[44px]"
               style={{ caretShape: "block" } as React.CSSProperties}
@@ -90,12 +102,22 @@ export default function UsernamePopup() {
               </p>
             ) : null}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              openHandleDialog(mine ? 'view' : 'mine');
+              input.current?.focus();
+            }}
+            className="text-meta text-muted-foreground underline underline-offset-4 max-md:min-h-[44px]"
+          >
+            {mine ? 'Look up someone else' : myHandle ? 'Change your handle' : 'Set your handle'}
+          </button>
           <DialogFooter>
             <Button
               type="submit"
               className="mt-5 bg-primary text-primary-foreground max-md:min-h-[44px]"
             >
-              View dossier
+              {mine ? 'Save and open' : 'View dossier'}
             </Button>
           </DialogFooter>
         </form>

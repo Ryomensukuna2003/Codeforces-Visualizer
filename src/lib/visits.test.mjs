@@ -253,4 +253,23 @@ const records = (s) => JSON.parse(s.data[VISITS_KEY]);
   process.env.TZ = "America/New_York";
 }
 
+// ---------- the visitor's own record survives 21 viewed handles
+
+{
+  const s = memory();
+  const t = ms(2026, 12, 1, 12);
+  commitVisit(s, "me", t, "Me");
+  for (let i = 0; i < 21; i++) commitVisit(s, `other${i}`, t + (i + 1) * 1000, "Me");
+  const kept = records(s);
+  assert.ok(kept.me, "own record is kept");
+  assert.equal(Object.keys(kept).length, MAX_HANDLES);
+  assert.equal(kept.other0, undefined, "the oldest other record went instead");
+  assert.ok(kept.other20, "the newest record is kept");
+
+  const plain = memory();
+  commitVisit(plain, "me", t);
+  for (let i = 0; i < 21; i++) commitVisit(plain, `other${i}`, t + (i + 1) * 1000);
+  assert.equal(records(plain).me, undefined, "without keep the oldest record is evicted");
+}
+
 console.log("visits.test.mjs: all checks passed");

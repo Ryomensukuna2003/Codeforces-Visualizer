@@ -59,6 +59,7 @@ function readAll(storage: VisitStorage, now: number): Map<string, VisitRecord> {
 }
 
 const keyOf = (handle: string) => String(handle ?? "").trim().toLowerCase();
+const keepOf = (handle: string | undefined) => (handle ? keyOf(handle) : null);
 
 function classify(record: VisitRecord | undefined, now: number): VisitKind {
   if (!record) return "new";
@@ -85,9 +86,10 @@ export function readVisit(
 }
 
 /** Records this visit. After a `returned` commit the same baseline is read back as `prevAt`. */
-export function commitVisit(storage: VisitStorage, handle: string, now: number): void {
+export function commitVisit(storage: VisitStorage, handle: string, now: number, keep?: string): void {
   const key = keyOf(handle);
   if (!key) return;
+  const keepKey = keepOf(keep);
   try {
     const all = readAll(storage, now);
     const record = all.get(key);
@@ -102,7 +104,7 @@ export function commitVisit(storage: VisitStorage, handle: string, now: number):
     while (all.size > MAX_HANDLES) {
       let oldest: string | null = null;
       for (const [h, r] of all) {
-        if (h !== key && (oldest === null || r.lastAt < (all.get(oldest) as VisitRecord).lastAt)) oldest = h;
+        if (h !== key && h !== keepKey && (oldest === null || r.lastAt < (all.get(oldest) as VisitRecord).lastAt)) oldest = h;
       }
       if (oldest === null) break;
       all.delete(oldest);
