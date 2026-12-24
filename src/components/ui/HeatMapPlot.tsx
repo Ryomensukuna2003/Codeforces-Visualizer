@@ -63,7 +63,7 @@ export function HeatMapPlot({ data }: { data: { date: string; desktop: number }[
         />
         <Line
           dataKey="desktop"
-          type="monotone"
+          type="linear"
           stroke={chartConfig.submissions.color}
           strokeWidth={1}
           dot={false}

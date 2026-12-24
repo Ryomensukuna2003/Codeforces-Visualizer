@@ -318,66 +318,68 @@ export default function SubmissionsPage() {
 
       {/* Table ----------------------------------------------------------- */}
       <Table label="Submissions">
-      <THead>
-        <TH className="w-[56px] sm:w-[72px]">Verdict</TH>
-        <TH first>Problem</TH>
-        <TH className="w-[48px] sm:w-[72px]">Rating</TH>
-        <TH className="hidden w-[150px] lg:flex">Language</TH>
-        <TH className="hidden w-[80px] sm:flex">Time</TH>
-        <TH className="hidden w-[88px] sm:flex">Memory</TH>
-        <TH className="w-[64px] sm:w-[96px]">Date</TH>
-      </THead>
+        <THead>
+          <TH className="w-[56px] sm:w-[72px]">Verdict</TH>
+          <TH first>Problem</TH>
+          <TH className="w-[48px] sm:w-[72px]">Rating</TH>
+          <TH className="hidden w-[150px] lg:flex">Language</TH>
+          <TH className="hidden w-[80px] sm:flex">Time</TH>
+          <TH className="hidden w-[88px] sm:flex">Memory</TH>
+          <TH className="w-[64px] sm:w-[96px]">Date</TH>
+        </THead>
 
-      {visible.length ? (
-        visible.map((s) => {
-          const ac = s.verdict === "OK";
-          return (
-            <Row key={s.id} className={cn(!ac && "bg-flag")}>
-              <TD className="w-[56px] border-r border-hair sm:w-[72px]">
-                <span
+        {visible.map((s) => {
+            const ac = s.verdict === "OK";
+            return (
+              <Row key={s.id} className={cn(!ac && "bg-flag")}>
+                <TD className="w-[56px] border-r border-hair sm:w-[72px]">
+                  <span
+                    className={cn(
+                      "font-mono text-label font-semibold",
+                      ac ? "text-foreground" : "text-alert"
+                    )}
+                  >
+                    <span aria-hidden>{verdictShort(s.verdict)}</span>
+                    <span className="sr-only">{verdictLong(s.verdict)}</span>
+                  </span>
+                </TD>
+                <TD first className="gap-3 py-3">
+                  <RowLink
+                    href={`https://codeforces.com/contest/${s.problem.contestId}/submission/${s.id}`}
+                    external
+                    className="min-w-0 truncate text-body text-foreground"
+                  >
+                    {s.problem.index}. {s.problem.name}
+                  </RowLink>
+                  <TagList tags={s.problem.tags ?? []} flagged={!ac} className="hidden shrink-0 lg:flex" />
+                </TD>
+                <TD
                   className={cn(
-                    "font-mono text-label font-semibold",
-                    ac ? "text-foreground" : "text-alert"
+                    "w-[48px] font-mono text-meta tabular-nums sm:w-[72px]",
+                    ratingText(s.problem.rating)
                   )}
                 >
-                  <span aria-hidden>{verdictShort(s.verdict)}</span>
-                  <span className="sr-only">{verdictLong(s.verdict)}</span>
-                </span>
-              </TD>
-              <TD first className="gap-3 py-3">
-                <RowLink
-                  href={`https://codeforces.com/contest/${s.problem.contestId}/submission/${s.id}`}
-                  external
-                  className="min-w-0 truncate text-body text-foreground"
-                >
-                  {s.problem.index}. {s.problem.name}
-                </RowLink>
-                <TagList tags={s.problem.tags ?? []} flagged={!ac} className="hidden shrink-0 lg:flex" />
-              </TD>
-              <TD
-                className={cn(
-                  "w-[48px] font-mono text-meta tabular-nums sm:w-[72px]",
-                  ratingText(s.problem.rating)
-                )}
-              >
-                {s.problem.rating ?? "—"}
-              </TD>
-              <TD className="hidden w-[150px] lg:flex">
-                <span className="truncate text-meta text-faint">{s.programmingLanguage}</span>
-              </TD>
-              <TD className="hidden w-[80px] font-mono text-meta tabular-nums text-faint sm:flex">
-                {s.timeConsumedMillis != null ? `${group(s.timeConsumedMillis)} ms` : "—"}
-              </TD>
-              <TD className="hidden w-[88px] font-mono text-meta tabular-nums text-faint sm:flex">
-                {bytes(s.memoryConsumedBytes)}
-              </TD>
-              <TD className="w-[64px] font-mono text-meta tabular-nums text-faint sm:w-[96px]">
-                {shortDate(s.creationTimeSeconds)}
-              </TD>
-            </Row>
-          );
-        })
-      ) : storeFailed ? (
+                  {s.problem.rating ?? "—"}
+                </TD>
+                <TD className="hidden w-[150px] lg:flex">
+                  <span className="truncate text-meta text-faint">{s.programmingLanguage}</span>
+                </TD>
+                <TD className="hidden w-[80px] font-mono text-meta tabular-nums text-faint sm:flex">
+                  {s.timeConsumedMillis != null ? `${group(s.timeConsumedMillis)} ms` : "—"}
+                </TD>
+                <TD className="hidden w-[88px] font-mono text-meta tabular-nums text-faint sm:flex">
+                  {bytes(s.memoryConsumedBytes)}
+                </TD>
+                <TD className="w-[64px] font-mono text-meta tabular-nums text-faint sm:w-[96px]">
+                  {shortDate(s.creationTimeSeconds)}
+                </TD>
+              </Row>
+            );
+          })}
+
+      </Table>
+
+      {visible.length ? null : storeFailed ? (
         <DataFailed
           error={userInfoData}
           handle={username}
@@ -396,8 +398,6 @@ export default function SubmissionsPage() {
           empty="No submissions on this handle yet."
         />
       )}
-
-      </Table>
 
       <Pagination page={page} totalPages={totalPages} onPage={setPage} />
     </>
