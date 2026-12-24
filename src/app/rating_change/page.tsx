@@ -49,6 +49,7 @@ const PER_PAGE = 100;
 
 export default function ContestsPage() {
   const { allRating, isLoading, partError, userInfoData, fetchData } = useStore() as any;
+  const ratingFailed = !!partError?.rating && !allRating?.result;
   const { username, setUsernamePopupisopen } = useUsernameStore() as any;
   const [tab, setTab] = useState<Tab>("All");
   const [page, setPage] = useState(1);
@@ -161,11 +162,11 @@ export default function ContestsPage() {
 
       <StatStrip
         items={[
-          { label: "Contests", value: stats.contests },
+          { label: "Contests", value: ratingFailed ? "—" : stats.contests },
           { label: "Current", value: stats.current || "—" },
           { label: "Peak", value: stats.peak || "—" },
-          { label: "Best gain", value: signed(stats.best) },
-          { label: "Worst drop", value: signed(stats.worst), accent: stats.worst < 0 },
+          { label: "Best gain", value: ratingFailed ? "—" : signed(stats.best) },
+          { label: "Worst drop", value: ratingFailed ? "—" : signed(stats.worst), accent: !ratingFailed && stats.worst < 0 },
         ]}
       />
 

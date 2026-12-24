@@ -63,8 +63,8 @@ export function ImprovementSuggestion({
   userData,
   problemStats,
   ready,
-  submissionsFailed = false,
-}: ImprovementSuggestionProps & { ready: boolean; submissionsFailed?: boolean }) {
+  failedPart,
+}: ImprovementSuggestionProps & { ready: boolean; failedPart?: "submissions" | "rating history" }) {
   const { username } = useUsernameStore() as { username: string };
   const [saved, setSaved] = useState<Saved | null>(null);
   const [fresh, setFresh] = useState(false);
@@ -105,7 +105,7 @@ export function ImprovementSuggestion({
   }, [justDone]);
 
   const getSuggestion = async () => {
-    if (inflight.current || submissionsFailed) return;
+    if (inflight.current || failedPart) return;
     const controller = new AbortController();
     inflight.current = controller;
     const handle = username;
@@ -179,8 +179,8 @@ export function ImprovementSuggestion({
         : error
       : justDone
         ? "Answer ready."
-        : submissionsFailed
-          ? "Submissions did not load."
+        : failedPart
+          ? `${failedPart === "submissions" ? "Submissions" : "Rating history"} did not load.`
           : "";
 
   const action =
@@ -223,12 +223,12 @@ export function ImprovementSuggestion({
           type="button"
           className={action}
           onClick={waiting ? cancel : getSuggestion}
-          disabled={!waiting && (!ready || submissionsFailed)}
+          disabled={!waiting && (!ready || !!failedPart)}
         >
           {waiting
             ? "Cancel"
-            : submissionsFailed
-              ? "Needs your submissions"
+            : failedPart
+              ? `Needs your ${failedPart}`
               : error
               ? "Try again"
               : suggestion

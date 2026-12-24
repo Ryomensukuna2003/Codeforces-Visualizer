@@ -218,13 +218,13 @@ export default function ProblemsPage() {
             <button
               type="button"
               onClick={() => {
-                if (submissionsFailed) return;
+                if (submissionsFailed && !recommended) return;
                 setRecommended((v) => !v);
                 setPage(1);
               }}
               aria-pressed={recommended}
-              aria-disabled={submissionsFailed || undefined}
-              title={submissionsFailed ? NEEDS_SUBMISSIONS : undefined}
+              aria-disabled={(submissionsFailed && !recommended) || undefined}
+              title={submissionsFailed && !recommended ? NEEDS_SUBMISSIONS : undefined}
               className={toggleClass(recommended)}
             >
               Recommended for me
@@ -232,13 +232,13 @@ export default function ProblemsPage() {
             <button
               type="button"
               onClick={() => {
-                if (submissionsFailed) return;
+                if (submissionsFailed && !unsolvedOnly) return;
                 setUnsolvedOnly((v) => !v);
                 setPage(1);
               }}
               aria-pressed={unsolvedOnly}
-              aria-disabled={submissionsFailed || undefined}
-              title={submissionsFailed ? NEEDS_SUBMISSIONS : undefined}
+              aria-disabled={(submissionsFailed && !unsolvedOnly) || undefined}
+              title={submissionsFailed && !unsolvedOnly ? NEEDS_SUBMISSIONS : undefined}
               className={toggleClass(unsolvedOnly)}
             >
               Unsolved only

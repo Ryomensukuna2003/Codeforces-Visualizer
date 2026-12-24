@@ -68,7 +68,11 @@ export default function AnalysisPage() {
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
   useEffect(() => {
-    if (!allRating?.result) return;
+    if (!allRating?.result) {
+      setContests([]);
+      setSelectedContest(null);
+      return;
+    }
     const sorted = [...allRating.result].sort(
       (a: RatingEntry, b: RatingEntry) =>
         b.ratingUpdateTimeSeconds - a.ratingUpdateTimeSeconds

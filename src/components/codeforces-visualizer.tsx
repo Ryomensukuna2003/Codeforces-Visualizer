@@ -586,6 +586,7 @@ export function CodeforcesVisualizerComponent() {
             ratings={ratingReady ? allRating.result : null}
             nowMs={now}
             failed={subsFailed}
+            ratingFailed={ratingFailed}
             mine={mine}
           />
 
@@ -676,8 +677,8 @@ export function CodeforcesVisualizerComponent() {
               <ImprovementSuggestion
                 userData={userData}
                 problemStats={problemStats}
-                ready={subsReady}
-                submissionsFailed={subsFailed}
+                ready={subsReady && ratingReady}
+                failedPart={subsFailed ? "submissions" : ratingFailed ? "rating history" : undefined}
               />
             </div>
           )}

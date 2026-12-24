@@ -45,6 +45,7 @@ export function SinceStrip({
   ratings,
   nowMs,
   failed = false,
+  ratingFailed = false,
   mine = true,
 }: {
   handle: string;
@@ -57,6 +58,7 @@ export function SinceStrip({
   nowMs: number | null;
   /** The submission list did not load; its cells show a dash instead of a placeholder. */
   failed?: boolean;
+  ratingFailed?: boolean;
   /** The handle on screen is the visitor's own. */
   mine?: boolean;
 }) {
@@ -101,7 +103,11 @@ export function SinceStrip({
   const captionPending = !subs && !failed;
   const cells: Stat[] = [];
   if (!ratings) {
-    cells.push({ label: "Rating", value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
+    cells.push(
+      ratingFailed
+        ? { label: "Rating", value: "—", note: note("did not load") }
+        : { label: "Rating", value: <StatValuePlaceholder />, note: <NotePlaceholder /> }
+    );
   } else if (stats.ratingDelta === null) {
     cells.push({ label: "Rating", value: "—", note: note("no rated contest") });
   } else if (stats.ratingFirstOnly) {

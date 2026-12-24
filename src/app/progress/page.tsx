@@ -346,8 +346,8 @@ export default function ProgressPage() {
     },
     {
       label: "Contests",
-      value: win.contests.length,
-      note: win.bestRank === null ? "none" : `best rank ${group(win.bestRank)}`,
+      value: ratingFailed ? "—" : win.contests.length,
+      note: ratingFailed ? "did not load" : win.bestRank === null ? "none" : `best rank ${group(win.bestRank)}`,
     },
     { label: "Active days", value: win.activeDays, note: `of ${win.windowDays} · any submission` },
   ];

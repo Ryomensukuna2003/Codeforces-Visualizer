@@ -611,8 +611,8 @@ export function PartFailed({ text, className }: { text: string; className?: stri
 }
 
 function NoHandle() {
-  const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
-    setUsernamePopupisopen: (isOpen: boolean) => void;
+  const { openHandleDialog } = useUsernameStore() as unknown as {
+    openHandleDialog: (mode: "view" | "mine") => void;
   };
   // handle-hidden: a returning visitor's handle is restored after hydration, so
   // without it they see "No handle is set." flash before their data.
@@ -620,7 +620,7 @@ function NoHandle() {
     <div className="handle-hidden">
       <Notice
         action={
-          <button type="button" onClick={() => setUsernamePopupisopen(true)} className={actionButton}>
+          <button type="button" onClick={() => openHandleDialog("mine")} className={actionButton}>
             Set a handle
           </button>
         }
@@ -646,14 +646,15 @@ export function DataFailed({
   text?: string;
 }) {
   const badHandle = error === "Username is not Valid";
-  const { myHandle, openHandleDialog } = useUsernameStore() as unknown as {
+  const { myHandle, unconfirmed, openHandleDialog } = useUsernameStore() as unknown as {
     myHandle: string;
+    unconfirmed: string;
     openHandleDialog: (mode: "view" | "mine") => void;
   };
   // A mistyped own handle must be corrected as the own handle, or every later
   // visit reopens the broken one.
   const changeHandle =
-    sameHandle(handle, myHandle) ? () => openHandleDialog("mine") : onChangeHandle;
+    sameHandle(handle, myHandle || unconfirmed) ? () => openHandleDialog("mine") : onChangeHandle;
   return (
     <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
       <p className="max-w-[62ch] break-words">
