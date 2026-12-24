@@ -97,7 +97,7 @@ export function SinceStrip({
     title = fromSnapshot ? `Since ${dateOf(baseSec)}` : mine ? "Since your last visit" : "Since you last looked";
     aside = fromSnapshot ? "last recorded here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
   } else if (hasBase) {
-    aside = ratingFailed ? "" : `Nothing new since ${dateOf(baseSec)}.`;
+    aside = ratings ? `Nothing new since ${dateOf(baseSec)}.` : "";
   }
 
   const captionPending = !subs && !failed;
