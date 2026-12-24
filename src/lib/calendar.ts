@@ -3,7 +3,7 @@
  * text of an `.ics` file (RFC 5545). No runtime imports (see progress.ts).
  */
 
-export type CalendarContest = {
+type CalendarContest = {
   id: number;
   name: string;
   startTimeSeconds: number;

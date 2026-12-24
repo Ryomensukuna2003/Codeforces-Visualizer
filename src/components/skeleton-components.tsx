@@ -25,7 +25,7 @@ export const NotePlaceholder = () => (
   </span>
 );
 
-export const SinceStripSkeleton = () => (
+const SinceStripSkeleton = () => (
   <div>
     <div className={SINCE_CAPTION}>
       <Bar className="h-3 w-32" />

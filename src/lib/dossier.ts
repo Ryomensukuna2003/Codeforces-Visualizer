@@ -8,7 +8,7 @@
  */
 
 /** Rank tiers, low to high. Index into BAND_FILL / TIER_TEXT / TIER_STROKE. */
-export const TIERS = [
+const TIERS = [
   { name: "newbie", lo: 0, hi: 1200 },
   { name: "pupil", lo: 1200, hi: 1400 },
   { name: "specialist", lo: 1400, hi: 1600 },
@@ -58,7 +58,7 @@ export const TIER_STROKE = [
 ] as const;
 
 /** Matching label colours as Tailwind classes (text in JSX). */
-export const TIER_TEXT = [
+const TIER_TEXT = [
   "text-tier-1",
   "text-tier-2",
   "text-tier-3",
@@ -94,7 +94,7 @@ export function rungBarHeight(pct: number, maxPct: number): number {
   return maxPct > 0 ? (pct / maxPct) * 100 : 0;
 }
 
-export function tierIndex(rating: number | undefined | null): number {
+function tierIndex(rating: number | undefined | null): number {
   if (!rating) return 0;
   for (let i = TIERS.length - 1; i >= 0; i--) {
     if (rating >= TIERS[i].lo) return i;

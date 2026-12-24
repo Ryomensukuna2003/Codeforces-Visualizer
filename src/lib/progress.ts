@@ -26,7 +26,7 @@ export type ProgressRating = {
   ratingUpdateTimeSeconds: number;
 };
 
-export type FirstSolve = {
+type FirstSolve = {
   key: string;
   at: number;
   rating?: number;
@@ -50,12 +50,6 @@ const dayNumberOf = (sec: number) => dayNumber(new Date(sec * 1000));
 function dayNumberToLocalNoonSec(n: number): number {
   const d = new Date(n * DAY_MS);
   return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime() / 1000;
-}
-
-function dayKeyOfNumber(n: number): string {
-  const d = new Date(n * DAY_MS);
-  const p = (v: number) => String(v).padStart(2, "0");
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
 }
 
 const subsOf = (subs: unknown): ProgressSubmission[] =>
@@ -84,7 +78,7 @@ export function firstSolves(subs: ProgressSubmission[]): FirstSolve[] {
   return [...byKey.values()].sort((a, b) => a.at - b.at);
 }
 
-export type RatingDelta = {
+type RatingDelta = {
   from: number;
   to: number;
   delta: number;
@@ -122,7 +116,7 @@ export function deltaSince(
   return { from, to: last.newRating, delta: last.newRating - from, firstOnly };
 }
 
-export type WindowStats = {
+type WindowStats = {
   solved: number;
   solvedAbove: number;
   hardest: FirstSolve | null;
@@ -315,9 +309,9 @@ export function yearly(
   return [...periods.values()];
 }
 
-export type RatingRow = { rating: number | null; count: number };
+type RatingRow = { rating: number | null; count: number };
 
-export type ByRating = {
+type ByRating = {
   /** One row per 100, ascending, then a final row with `rating: null`. */
   rows: RatingRow[];
   rated: number;
@@ -354,14 +348,12 @@ export function byRating(solves: FirstSolve[], pivot: number): ByRating {
   };
 }
 
-export type Streaks = {
+type Streaks = {
   current: number;
   /** The current run ends today. False when it ends yesterday or `current` is 0. */
   currentEndsToday: boolean;
   longest: number;
-  /** `YYYY-MM-DD` of the longest run's last day, or null with no accepted day. */
-  longestEndDay: string | null;
-  /** Local noon of that day in epoch seconds, for date formatting. */
+  /** Local noon of the longest run's last day in epoch seconds, or null with no accepted day. */
   longestEndSec: number | null;
   longestRunning: boolean;
   /** Accepted days among the 30 local days ending today. */
@@ -408,7 +400,6 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
     current,
     currentEndsToday: endsToday,
     longest,
-    longestEndDay: longestEnd === null ? null : dayKeyOfNumber(longestEnd),
     longestEndSec: longestEnd === null ? null : dayNumberToLocalNoonSec(longestEnd),
     longestRunning: longestEnd !== null && longestEnd >= today - 1,
     days30,
@@ -417,7 +408,7 @@ export function streaks(subs: ProgressSubmission[], nowSec: number): Streaks {
 
 export type HistoryRow = { capturedOn: string } & Record<string, unknown>;
 
-export type ThenNow<T extends HistoryRow> = {
+type ThenNow<T extends HistoryRow> = {
   /** Rows returned (at most 400, the newest). */
   n: number;
   /** Distinct `capturedOn` dates. */

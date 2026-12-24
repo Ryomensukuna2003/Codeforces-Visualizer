@@ -104,7 +104,7 @@ export function ImprovementSuggestion({
   }, [justDone]);
 
   const getSuggestion = async () => {
-    if (!ready || inflight.current) return;
+    if (inflight.current) return;
     const controller = new AbortController();
     inflight.current = controller;
     const handle = username;

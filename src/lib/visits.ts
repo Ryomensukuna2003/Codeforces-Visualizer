@@ -11,8 +11,8 @@ export type VisitStorage = {
   setItem(key: string, value: string): void;
 };
 
-export type VisitRecord = { day: string; lastAt: number; prevAt: number | null };
-export type VisitKind = "new" | "returned" | "same-day";
+type VisitRecord = { day: string; lastAt: number; prevAt: number | null };
+type VisitKind = "new" | "returned" | "same-day";
 
 export const VISITS_KEY = "cfstats.visits";
 export const VISITOR_KEY = "cfstats.visitor";

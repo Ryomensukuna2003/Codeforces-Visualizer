@@ -251,7 +251,7 @@ export function reachFloor(rating: number): number {
   return Math.max(800, Math.floor((rating || 800) / 100) * 100);
 }
 
-export function acRateSplit(allSubmissionsData: any, userRating: number) {
+function acRateSplit(allSubmissionsData: any, userRating: number) {
   const pivot = reachFloor(userRating);
   const acc = {
     pivot,
@@ -297,7 +297,7 @@ const last30 = (allRating: any) =>
 const netDelta = (d: ReturnType<typeof last30>) =>
   !d || d.firstOnly ? null : d.delta;
 
-export type TagRate = { tag: string; ac: number; attempts: number; rate: number };
+type TagRate = { tag: string; ac: number; attempts: number; rate: number };
 
 /** `*special` is a Codeforces meta-tag, not a topic — never a weakness. */
 const NON_TOPIC_TAGS = new Set(["*special"]);
@@ -340,7 +340,7 @@ export function solvedKeys(allSubmissionsData: any): Set<string> {
 }
 
 /** The tag behind the most failures, over the most recent `n` failed submissions. */
-export function dominantFailureTag(allSubmissionsData: any, n = 12) {
+function dominantFailureTag(allSubmissionsData: any, n = 12) {
   const failed = subsOf(allSubmissionsData)
     .filter((s) => s.verdict !== "OK")
     .slice(0, n);
@@ -446,7 +446,7 @@ export function verdictTape(allSubmissionsData: any, n = 60): boolean[] {
     .reverse();
 }
 
-export type TagCost = {
+type TagCost = {
   tag: string;
   seconds: number;
   problems: string[];

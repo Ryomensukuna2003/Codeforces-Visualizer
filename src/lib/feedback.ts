@@ -21,25 +21,25 @@ const CATEGORY_VALUES = new Set<string>(FEEDBACK_CATEGORIES.map((c) => c.value))
 
 export const MESSAGE_MIN = 10;
 export const MESSAGE_MAX = 2000;
-export const RATING_MIN = 1;
+const RATING_MIN = 1;
 export const RATING_MAX = 5;
 
 /** Bots fill every field they find; people never see this one. */
 export const HONEYPOT_FIELD = "website";
 
-export type FeedbackInput = {
+type FeedbackInput = {
   category?: unknown;
   rating?: unknown;
   message?: unknown;
 };
 
-export type ValidFeedback = {
+type ValidFeedback = {
   category: FeedbackCategory;
   rating: number | null;
   message: string;
 };
 
-export type ValidationResult =
+type ValidationResult =
   | { ok: true; value: ValidFeedback }
   | { ok: false; error: string };
 

@@ -25,7 +25,7 @@ function meterFill(value: number | null): string {
 }
 
 /** The Stand meter — 5px segments on a 2px pitch, filled to the score. */
-export function SegmentedStatBar({
+function SegmentedStatBar({
   value,
   label,
   description,
@@ -100,7 +100,7 @@ function divOf(name: string): string {
   return /\(([^)]*Div[^)]*)\)/i.exec(name)?.[1] ?? name;
 }
 
-export type UpcomingContest = {
+type UpcomingContest = {
   id?: number;
   name: string;
   startTimeSeconds: number;

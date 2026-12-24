@@ -315,7 +315,6 @@ const tl = (t) => t * 86400;
     current: 0,
     currentEndsToday: false,
     longest: 0,
-    longestEndDay: null,
     longestEndSec: null,
     longestRunning: false,
     days30: 0,
@@ -340,7 +339,7 @@ const tl = (t) => t * 86400;
   assert.equal(broken.currentEndsToday, false);
   assert.equal(broken.longest, 2);
   assert.equal(broken.longestRunning, false);
-  assert.equal(broken.longestEndDay, "2026-12-22");
+  assert.equal(broken.longestEndSec, at(2026, 12, 22));
 
   // Failed submissions do not make a day. Many AC in one day make one day.
   const fails = streaks([day(12, 24, 9, "WRONG_ANSWER"), day(12, 23, 8), day(12, 23, 9), day(12, 23, 10)], now);
@@ -353,7 +352,7 @@ const tl = (t) => t * 86400;
     now,
   );
   assert.equal(long.longest, 3);
-  assert.equal(long.longestEndDay, "2026-11-03");
+  assert.equal(long.longestEndSec, at(2026, 11, 3));
   assert.equal(long.longestRunning, false);
   assert.equal(long.current, 1);
   assert.equal(new Date(long.longestEndSec * 1000).getDate(), 3);

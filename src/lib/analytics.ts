@@ -23,7 +23,7 @@
  * pair is the useful unit: `coach:failed / coach:clicked` is a failure *rate*,
  * where either number alone is unreadable.
  */
-export const METRICS = [
+const METRICS = [
   "fetch:invalid-handle",
   "fetch:unreachable",
   "problemset:failed",
@@ -50,14 +50,14 @@ export const METRICS = [
   "landing:example",
 ] as const;
 
-export type MetricName = (typeof METRICS)[number];
+type MetricName = (typeof METRICS)[number];
 
 export function isMetricName(value: unknown): value is MetricName {
   return typeof value === "string" && (METRICS as readonly string[]).includes(value);
 }
 
 /** The shape `/api/snapshot` accepts. Mirrors the Prisma model, minus the keys. */
-export type SnapshotInput = {
+type SnapshotInput = {
   handle: string;
   rating: number | null;
   maxRating: number | null;

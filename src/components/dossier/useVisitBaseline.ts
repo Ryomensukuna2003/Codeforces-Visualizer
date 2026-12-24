@@ -10,7 +10,7 @@ import {
   type VisitStorage,
 } from "@/lib/visits";
 
-export type VisitBaseline = {
+type VisitBaseline = {
   status: "pending" | "ready";
   baselineSec: number | null;
   source: "visit" | "snapshot" | null;

@@ -297,13 +297,10 @@ export function CodeforcesVisualizerComponent() {
   const snapshotReady =
     !isLoading &&
     !!profile &&
-    profile.rating !== undefined &&
-    typeof userInfoData !== "string" &&
-    !!allSubmissionsData?.result &&
-    !!allRating?.result &&
+    !unrated &&
     !!contestData?.result &&
-    parsedSubs === allSubmissionsData &&
-    parsedRating === allRating;
+    subsReady &&
+    ratingReady;
 
   useEffect(() => {
     if (!snapshotReady || !profile) return;
