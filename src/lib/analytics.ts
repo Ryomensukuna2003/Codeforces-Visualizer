@@ -28,6 +28,9 @@ export const METRICS = [
   "fetch:unreachable",
   "problemset:failed",
   "coach:failed",
+  "coach:busy",
+  "coach:quota",
+  "coach:timeout",
   "compare:failed",
   "feedback:sent",
   // Successes. Denominators for the counters above, and the only evidence that

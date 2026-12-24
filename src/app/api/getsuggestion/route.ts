@@ -1,50 +1,61 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI, type GenerationConfig } from "@google/generative-ai";
 
-// Allow up to 60s for Gemini to respond. This is well inside the limit on every
-// plan — Vercel's default function timeout is 300s, Hobby included; the old 10s
-// Hobby cap this comment used to warn about is long gone. Measured best case for
-// this prompt is ~10.8s, so the ceiling is headroom for a slow model, not a risk.
 export const maxDuration = 60;
+
+const DEADLINE_MS = 50_000;
+const PER_MODEL_MS = 20_000;
+const MIN_ATTEMPT_MS = 3_000;
+const MIN_COMPLETE_CHARS = 600;
+
+type CoachError = "busy" | "quota" | "timeout" | "failed";
+
+const ERROR_STATUS: Record<CoachError, number> = {
+  busy: 503,
+  quota: 429,
+  timeout: 504,
+  failed: 500,
+};
+
+function fail(error: CoachError) {
+  return NextResponse.json({ error }, { status: ERROR_STATUS[error] });
+}
 
 const API_KEY = process.env.GEMINI_API_KEY;
 
 /**
- * Tried in order, first success wins.
+ * Tried in order, first success wins. Fast models first, since a lite model
+ * answers in about 5 s; each model also has its own daily free quota.
  *
- * `gemini-flash-latest` used to be the only entry, and it is a rolling alias
- * onto whatever the newest flash preview is — which is exactly the model that
- * gets overloaded. It was returning 503 UNAVAILABLE ("high demand") on every
- * call, so the coach button had been failing in production. Pinned versions
- * first, the alias last as a backstop for when the pins are eventually retired.
+ * `gemini-flash-latest` is a rolling alias onto whatever the newest flash
+ * preview is, which is the model that gets overloaded, so it stays last as a
+ * backstop for when the pins are retired.
+ *
+ * `thinking` is per-model because each family accepts a different setting:
+ * the lite models reject `thinkingBudget: 0` with a 400 and want
+ * `thinkingLevel: "minimal"`, while `gemini-3.5-flash` takes a zero budget.
+ * Models with no thinking setting spend part of `maxOutputTokens` on thinking
+ * (about 1100 tokens measured), so they keep a larger cap.
  */
-/**
- * `noThinking` is per-model on purpose: not every model accepts a zero thinking
- * budget. `gemini-3.6-flash` rejects `thinkingBudget: 0` with a 400, so sending
- * it there would turn a healthy fallback into a hard failure.
- */
-const MODELS = [
-  { name: "gemini-3.5-flash", noThinking: true },
-  { name: "gemini-3.6-flash", noThinking: false },
-  { name: "gemini-flash-latest", noThinking: false },
-] as const;
+const MODELS: readonly {
+  name: string;
+  thinking?: Record<string, unknown>;
+  maxOutputTokens: number;
+  timeoutMs: number;
+}[] = [
+  { name: "gemini-3.5-flash-lite", thinking: { thinkingLevel: "minimal" }, maxOutputTokens: 1024, timeoutMs: 15_000 },
+  { name: "gemini-3.1-flash-lite", thinking: { thinkingLevel: "minimal" }, maxOutputTokens: 1024, timeoutMs: 15_000 },
+  { name: "gemini-3.5-flash", thinking: { thinkingBudget: 0 }, maxOutputTokens: 1024, timeoutMs: PER_MODEL_MS },
+  { name: "gemini-flash-latest", maxOutputTokens: 2048, timeoutMs: PER_MODEL_MS },
+];
 
-/**
- * Thinking off where the model allows it. Measured against this exact prompt:
- * 18.1s with thinking (1135 thinking tokens on top of the answer) versus 10.8s
- * without — and the faster run produced *more* finished output, because none of
- * the budget went to deliberation. Writing seven sections of encouragement from
- * a table of numbers is not a reasoning task.
- */
-function configFor(noThinking: boolean): GenerationConfig {
-  const base = { temperature: 0.9, maxOutputTokens: 2048 };
-  if (!noThinking) return base;
-  // `thinkingConfig` postdates @google/generative-ai@0.21 (which Google has
-  // since superseded with @google/genai), so it is absent from the SDK's types.
-  // The SDK forwards `generationConfig` to the request body verbatim — verified
-  // by intercepting the outgoing request — so the key still reaches the API.
-  // The cast is about stale type definitions, not an unsupported field.
-  return { ...base, thinkingConfig: { thinkingBudget: 0 } } as unknown as GenerationConfig;
+function configFor(m: (typeof MODELS)[number]): GenerationConfig {
+  const base = { temperature: 0.9, maxOutputTokens: m.maxOutputTokens };
+  if (!m.thinking) return base;
+  // `thinkingConfig` postdates @google/generative-ai@0.21, so it is absent from
+  // the SDK's types. The SDK forwards `generationConfig` to the request body
+  // verbatim, so the key still reaches the API.
+  return { ...base, thinkingConfig: m.thinking } as unknown as GenerationConfig;
 }
 
 const genAI = API_KEY ? new GoogleGenerativeAI(API_KEY) : null;
@@ -97,75 +108,64 @@ Contest Performance:
 Tags and Topics:
 - Top Solved Tags: ${JSON.stringify(userData.topSolvedTags)}
 
-Provide the following sections in a well-structured markdown format, with playful humor:
+Write 250-350 words in markdown with exactly these 4 short sections, with playful humor:
 
-1. **Rating Reality Check**:
-   - Reflect on the user's current and max ratings.
-   - Encourage pushing beyond their current level — especially if they're Expert or close.
-   - Replace harsh sarcasm with witty praise if the rating is already solid (1700+).
+1. **Rating Reality Check**: Reflect on the current and max ratings. Push them further, and swap sarcasm for witty praise if the rating is already solid (1700+).
 
-2. **Contest Performance Overview**:
-   - Discuss contest frequency and rating trends.
-   - Provide motivating advice for consistency and prep.
-   - Avoid roasting early contests if they've improved since.
+2. **Contests and Topics**: Comment on contest frequency and rating trends, then name strong tags and gently call out weak ones. Do not roast early contests if they have improved since.
 
-3. **Topic Mastery (or Mystery)**:
-   - Highlight strong tags and gently call out weak ones.
-   - Suggest improvement areas with playful remarks, not jabs.
+3. **Practice Rhythm**: Use the rating distribution and recent activity to suggest how hard and how often to practice. Lightly joke about long gaps without guilt-tripping.
 
-4. **Problem-Solving Patterns**:
-   - Evaluate their comfort zone via rating distribution.
-   - Motivate them to stretch their range with humor.
+4. **Next Steps**: Give a clear, motivating roadmap of 2-3 concrete actions. End on a confident, cheeky note about their potential.
 
-5. **Consistency and Activity**:
-   - Use recent activity to recommend a practice rhythm.
-   - Lightly joke about long gaps without guilt-tripping.
-
-6. **Community Vibes**:
-   - Mention contribution and friend count.
-   - Suggest ways to engage more, with positive tone.
-
-7. **Next Steps for Improvement**:
-   - Provide a clear, motivating roadmap forward.
-   - End on a confident, cheeky note about their potential.
-
-Make sure the tone is always uplifting, even when teasing. You're a coach, not a bully — and you believe every user has what it takes to level up with the right push.
+Make sure the tone is always uplifting, even when teasing. You're a coach, not a bully.
 `;
 
-    // Walk the list rather than failing on the first overloaded model: a 503 on
-    // the shared tier is transient and model-specific, and the next pin usually
-    // answers immediately.
-    //
-    // Only an auth failure stops the walk. A 400 is NOT a reason to give up —
-    // it is usually one model rejecting a config another accepts, and treating
-    // it as fatal is what turned a working fallback into a 500.
-    let lastError: unknown = null;
+    // A 400 is not fatal: it is usually one model rejecting a config another
+    // accepts. Only an auth failure stops the walk.
+    const started = Date.now();
+    const statuses: (number | undefined)[] = [];
+    let timedOut = false;
 
-    for (const { name, noThinking } of MODELS) {
+    for (const m of MODELS) {
+      const { name } = m;
+      const budget = Math.min(m.timeoutMs, DEADLINE_MS - (Date.now() - started));
+      if (budget < MIN_ATTEMPT_MS) {
+        timedOut = true;
+        break;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), budget);
       try {
         const model = genAI.getGenerativeModel({
           model: name,
-          generationConfig: configFor(noThinking),
+          generationConfig: configFor(m),
         });
-        const result = await model.generateContent(prompt);
+        const result = await model.generateContent(prompt, { signal: controller.signal });
         const suggestion = result.response.text();
+        const finish = result.response.candidates?.[0]?.finishReason;
+        if (finish === "MAX_TOKENS" && suggestion.trim().length < MIN_COMPLETE_CHARS) {
+          throw new Error(`${name} hit the token cap with a short answer`);
+        }
         if (!suggestion?.trim()) throw new Error(`${name} returned an empty response`);
         return NextResponse.json({ suggestion, model: name }, { status: 200 });
       } catch (error) {
-        lastError = error;
         const status = (error as { status?: number })?.status;
         console.error(`[getsuggestion] ${name} failed:`, status ?? error);
-        // A bad or unauthorised key fails identically everywhere.
-        if (status === 401 || status === 403) break;
+        if (controller.signal.aborted) timedOut = true;
+        statuses.push(status);
+        if (status === 401 || status === 403) return fail("failed");
+      } finally {
+        clearTimeout(timer);
       }
     }
 
-    throw lastError ?? new Error("No model produced a suggestion");
+    if (timedOut) return fail("timeout");
+    if (statuses.length > 0 && statuses.every((s) => s === 429)) return fail("quota");
+    if (statuses.some((s) => s === 429 || s === 503)) return fail("busy");
+    return fail("failed");
   } catch (error) {
     console.error("Error calling Gemini API:", error);
-    return NextResponse.json(
-      { message: "Error generating suggestion" },
-      { status: 500 }
-    );
+    return fail("failed");
   }
 }

@@ -14,6 +14,34 @@ const PlainText = ({ content, className }: { content: string; className?: string
 );
 const MarkdownFade = dynamic(() => loadMarkdown().then((m) => m.default, () => PlainText), { ssr: false });
 
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const cacheKey = (handle: string) => `coach:${handle.toLowerCase()}`;
+
+const ERROR_MESSAGES: Record<string, string> = {
+  busy: "Gemini is busy right now. Try again in a few minutes.",
+  quota: "The free Gemini limit for today is used up. Try again tomorrow.",
+  timeout: "Gemini took too long. Try again.",
+  failed: "Sorry, we couldn't generate a suggestion at this time. Please try again later.",
+};
+
+function readCached(handle: string): string | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(handle));
+    if (!raw) return null;
+    const { text, savedAt } = JSON.parse(raw) as { text?: unknown; savedAt?: unknown };
+    if (typeof text !== "string" || !text || typeof savedAt !== "number") return null;
+    return Date.now() - savedAt < CACHE_TTL_MS ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCached(handle: string, text: string) {
+  try {
+    localStorage.setItem(cacheKey(handle), JSON.stringify({ text, savedAt: Date.now() }));
+  } catch {}
+}
+
 export function ImprovementSuggestion({
   userData,
   problemStats,
@@ -21,11 +49,12 @@ export function ImprovementSuggestion({
   const { username } = useUsernameStore() as { username: string };
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [currentUsername, setCurrentUsername] = useState<string>(username);
 
-  // Clear suggestion and update currentUsername when username changes
   useEffect(() => {
-    setSuggestion(null);
+    setSuggestion(readCached(username));
+    setError(null);
     setCurrentUsername(username);
   }, [username]);
 
@@ -38,6 +67,7 @@ export function ImprovementSuggestion({
     }
 
     setIsLoading(true);
+    setError(null);
     void loadMarkdown().catch(() => {});
     // Counted here rather than on success, because this is the question the
     // counter exists to answer: does anyone press the button. A success-only
@@ -54,27 +84,27 @@ export function ImprovementSuggestion({
           problemStats,
         }),
       });
-      // fetch only rejects on a network failure, so a 500 or a 503 arrives here
-      // as a perfectly good JSON body with no `suggestion` in it — which used to
-      // set undefined and silently put the idle button back.
       const data = await response.json().catch(() => null);
 
       // Check again before setting state to avoid race conditions
       if (currentUsername === username) {
-        const failed = !response.ok || !data?.suggestion;
-        if (failed) countMetric("coach:failed");
-        setSuggestion(
-          failed
-            ? "Sorry, we couldn't generate a suggestion at this time. Please try again later."
-            : data.suggestion
-        );
+        if (!response.ok || !data?.suggestion) {
+          const reason = data?.error in ERROR_MESSAGES ? data.error : "failed";
+          countMetric("coach:failed");
+          if (reason !== "failed") countMetric(`coach:${reason}`);
+          setSuggestion(null);
+          setError(ERROR_MESSAGES[reason]);
+        } else {
+          writeCached(username, data.suggestion);
+          setSuggestion(data.suggestion);
+        }
       }
     } catch (error) {
       console.error("Error fetching suggestion:", error);
       if (currentUsername === username) {
-        setSuggestion(
-          "Sorry, we couldn't generate a suggestion at this time. Please try again later."
-        );
+        countMetric("coach:failed");
+        setSuggestion(null);
+        setError(ERROR_MESSAGES.failed);
       }
     } finally {
       if (currentUsername === username) {
@@ -102,8 +132,8 @@ export function ImprovementSuggestion({
               content={suggestion}
               className="mb-4 max-w-[900px] text-body leading-[1.7] text-muted-foreground"
             />
-            <button type="button" className={action} onClick={() => setSuggestion(null)}>
-              Ask again
+            <button type="button" className={action} onClick={getSuggestion} disabled={isLoading}>
+              {isLoading ? "Generating…" : "Ask again"}
             </button>
           </>
         ) : (
@@ -122,6 +152,9 @@ export function ImprovementSuggestion({
               "Get a personalized suggestion"
             )}
           </button>
+        )}
+        {error && !suggestion && !isLoading && (
+          <p className="mt-3 text-meta text-muted-foreground">{error}</p>
         )}
         {!suggestion && !isLoading && (
           <div className="absolute -bottom-1 right-10 z-10">
