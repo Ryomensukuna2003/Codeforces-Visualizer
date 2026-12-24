@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { postQuietly, useStore } from "./Providers/fetchAPI";
-import Skeleton_Fragment from "./skeleton-components";
+import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
 import { RankBandChart } from "./dossier/RankBandChart";
@@ -43,21 +43,22 @@ function sinceLabel(fetchedAt: number | null, now: number | null): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
+const SUBMISSION_METRICS = ["Accuracy", "Range", "Power", "Speed"];
+const RATING_METRICS = ["Durability", "Potential"];
+
 export function CodeforcesVisualizerComponent() {
-  const { username, setAttempted, UsernamePopupisopen } =
+  const { username, setAttempted, UsernamePopupisopen, setUsernamePopupisopen } =
     useUsernameStore() as unknown as {
       username: string;
       setAttempted: (attempted: string[]) => void;
       UsernamePopupisopen: boolean;
+      setUsernamePopupisopen: (isOpen: boolean) => void;
     };
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
-  const [unratedUser, setUnratedUser] = useState<boolean>(false);
   const { toast } = useToast();
   const [questions, setquestions] = useState(0);
   const [total_Solved, setTotalSolved] = useState(0);
   const [LineGraphData, setLineGraphData] = useState<Rating[]>([]);
   const [barGraphData, setBarGraphData] = useState<ProblemRatingDistribution[]>([]);
-  const [upcomingContests, setUpcomingContests] = useState<any[] | null>(null);
   const [contestsParticipated, setcontestsParticipated] = useState<number>(0);
   const [bestRank, setbestRank] = useState<number>(Number.MAX_SAFE_INTEGER);
   const [worstRank, setworstRank] = useState<number>(0);
@@ -67,6 +68,11 @@ export function CodeforcesVisualizerComponent() {
   const [TotalAcceptedProblems, setTotalAcceptedProblems] = useState<number>(0);
   const [averageAcceptedProblemRating, setaverageAcceptedProblemRating] = useState<number>(0);
   const [TagStatistics, setTagStatistics] = useState<TagStatisticsType[]>([]);
+  // The store object each half of the derived state was computed from. Compared
+  // by identity, so a number of the previous handle (or of the previous
+  // refresh) can never be read as the current one.
+  const [parsedRating, setParsedRating] = useState<unknown>(null);
+  const [parsedSubs, setParsedSubs] = useState<unknown>(null);
 
   const {
     userInfoData,
@@ -86,12 +92,6 @@ export function CodeforcesVisualizerComponent() {
     fetchData: (username: string, force?: boolean) => void;
   };
 
-  const [isloading, setisloading] = useState(true);
-  // A new fetch means the dossier on screen belongs to someone else. Without
-  // this, switching handles left the old numbers up until the new ones landed.
-  useEffect(() => {
-    if (isLoading) setisloading(true);
-  }, [isLoading]);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
@@ -99,56 +99,58 @@ export function CodeforcesVisualizerComponent() {
     return () => clearInterval(id);
   }, []);
 
+  const profile = userInfoData?.result?.[0] as UserInfo | undefined;
+  const profileHandle = profile?.handle;
+  const storeError = typeof userInfoData === "string";
+  const unrated = !!profile && profile.rating === undefined;
+  const ratingReady = !!allRating?.result && parsedRating === allRating;
+  const subsReady = !!allSubmissionsData?.result && parsedSubs === allSubmissionsData;
+
   useEffect(() => {
     // The store parks a string here when the fetch failed. Which string decides
     // whether we blame the handle or own the outage.
-    if (typeof userInfoData === "string") {
-      setisloading(false);
-      toast(
-        userInfoData === "Username is not Valid"
-          ? {
-              variant: "destructive",
-              title: "No such handle",
-              description: "Codeforces has no user by that name. Check the spelling.",
-            }
-          : {
-              variant: "destructive",
-              title: "Could not reach Codeforces",
-              description: "Nothing wrong with your handle — try the refresh in a minute.",
-            }
-      );
-      return;
-    }
+    if (typeof userInfoData !== "string" || isLoading) return;
+    toast(
+      userInfoData === "Username is not Valid"
+        ? {
+            variant: "destructive",
+            title: "No such handle",
+            description: "Codeforces has no user by that name. Check the spelling.",
+          }
+        : {
+            variant: "destructive",
+            title: "Could not reach Codeforces",
+            description: "Nothing wrong with your handle — try the refresh in a minute.",
+          }
+    );
+  }, [userInfoData, isLoading]);
 
-    // Only parse a genuinely complete payload — the old guard fell through to
-    // parseData() whenever `result` was missing, which threw and stranded the
-    // page on the skeleton.
-    const profile = userInfoData?.result?.[0];
-    if (!profile || !allSubmissionsData?.result || !allRating?.result || !contestData?.result) {
-      return;
-    }
+  useEffect(() => {
+    if (profileHandle) return;
+    setParsedRating(null);
+    setParsedSubs(null);
+    setcontestsParticipated(0);
+    setbestRank(Number.MAX_SAFE_INTEGER);
+    setworstRank(0);
+    setaverageRatingChange(0);
+    setbestRatingChange(0);
+    setworstRatingChange(0);
+    setLineGraphData([]);
+    setquestions(0);
+    setTotalSolved(0);
+    setTotalAcceptedProblems(0);
+    setaverageAcceptedProblemRating(0);
+    setTagStatistics([]);
+    setBarGraphData([]);
+  }, [profileHandle]);
 
-    if (profile.rating === undefined) {
-      // No toast: the full-page unrated state below says this already, and said
-      // it in a different voice and a different casing seconds apart.
-      setUnratedUser(true);
-      setisloading(false);
-      return;
-    }
-
-    setUnratedUser(false);
-    parseData();
-  }, [userInfoData, allSubmissionsData, allRating, contestData]);
-
-  const parseData = async () => {
+  // Each parse sets all of its state in one synchronous block, and marks the
+  // store object it read in that same block, so the mark and the numbers are
+  // always committed together.
+  useEffect(() => {
+    if (!profileHandle || !allRating?.result) return;
     try {
-      const uniqueProblems = new Set<string>();
-      const ratingFreqMap = new Map<number, number>();
-      let ratingArr: Rating[] = [];
-      let ratingFreq: ProblemRatingDistribution[] = [];
-
-      setTotalAcceptedProblems(0);
-
+      const ratingArr: Rating[] = [];
       setcontestsParticipated(allRating.result.length);
       processRatings(
         allRating,
@@ -158,6 +160,22 @@ export function CodeforcesVisualizerComponent() {
         setworstRank,
         setaverageRatingChange
       );
+      processRatingGraph(allRating, ratingArr);
+      setLineGraphData(ratingArr);
+      setParsedRating(allRating);
+    } catch (error) {
+      console.error("Error parsing Codeforces rating history:", error);
+    }
+  }, [allRating, profileHandle]);
+
+  useEffect(() => {
+    if (!profileHandle || !allSubmissionsData?.result) return;
+    try {
+      const uniqueProblems = new Set<string>();
+      const ratingFreqMap = new Map<number, number>();
+      const ratingFreq: ProblemRatingDistribution[] = [];
+
+      setTotalAcceptedProblems(0);
       processSubmissions(
         allSubmissionsData,
         setTagStatistics,
@@ -165,39 +183,41 @@ export function CodeforcesVisualizerComponent() {
         uniqueProblems,
         ratingFreqMap
       );
-      processRatingGraph(allRating, ratingArr);
       processRatingFreqGraph(ratingFreqMap, ratingFreq);
       // Fed the array just built, not the `barGraphData` state, which is still
       // the previous handle's distribution at this point — or empty on the first
       // parse, which made the average 0 for the whole session.
       processBarGraphData(ratingFreq, setaverageAcceptedProblemRating);
 
-      const nowSeconds = Math.floor(Date.now() / 1000);
       setTotalSolved(uniqueProblems.size);
       setAttempted(Array.from(uniqueProblems));
       setBarGraphData(ratingFreq);
-      setLineGraphData(ratingArr);
-      setUserInfo(userInfoData.result[0]);
       setquestions(allSubmissionsData.result.length);
-      setUpcomingContests(getUpcomingContests(contestData, nowSeconds));
-      setisloading(false);
+      setParsedSubs(allSubmissionsData);
     } catch (error) {
-      console.error("Error parsing Codeforces data:", error);
-      setisloading(false);
+      console.error("Error parsing Codeforces submissions:", error);
     }
-  };
+  }, [allSubmissionsData, profileHandle]);
+
+  const upcomingContests = useMemo(
+    () =>
+      contestData?.result
+        ? getUpcomingContests(contestData, Math.floor(Date.now() / 1000))
+        : null,
+    [contestData]
+  );
 
   const userData = {
-    handle: userInfo?.handle || "USER",
-    rating: userInfo?.rating ?? 0,
-    maxRating: userInfo?.maxRating ?? 0,
-    rank: userInfo?.rank ?? "unranked",
-    maxRank: userInfo?.maxRank ?? "unranked",
-    contribution: userInfo?.contribution ?? 0,
-    friendOfCount: userInfo?.friendOfCount ?? 0,
-    lastOnlineTimeSeconds: userInfo?.lastOnlineTimeSeconds ?? 0,
-    registrationTimeSeconds: userInfo?.registrationTimeSeconds ?? 0,
-    avatar: userInfo?.titlePhoto,
+    handle: profile?.handle || "USER",
+    rating: profile?.rating ?? 0,
+    maxRating: profile?.maxRating ?? 0,
+    rank: profile?.rank ?? "unranked",
+    maxRank: profile?.maxRank ?? "unranked",
+    contribution: profile?.contribution ?? 0,
+    friendOfCount: profile?.friendOfCount ?? 0,
+    lastOnlineTimeSeconds: profile?.lastOnlineTimeSeconds ?? 0,
+    registrationTimeSeconds: profile?.registrationTimeSeconds ?? 0,
+    avatar: profile?.titlePhoto,
     problemRatingDistribution: barGraphData,
     contestsParticipated,
     bestRank,
@@ -223,7 +243,10 @@ export function CodeforcesVisualizerComponent() {
   );
 
   const verdict = useMemo(
-    () => buildVerdict(allSubmissionsData, allRating, userData.rating),
+    () =>
+      allSubmissionsData?.result && allRating?.result
+        ? buildVerdict(allSubmissionsData, allRating, userData.rating)
+        : null,
     [allSubmissionsData, allRating, userData.rating]
   );
   const curve = useMemo(
@@ -258,24 +281,42 @@ export function CodeforcesVisualizerComponent() {
       LineGraphData,
     ]
   );
+  const standLoading = [
+    ...(subsReady ? [] : SUBMISSION_METRICS),
+    ...(ratingReady ? [] : RATING_METRICS),
+  ];
 
   // Record one snapshot per handle per day, from the numbers actually on screen
   // rather than from mid-parse locals — what gets stored is then exactly what
   // the user was shown. Fire-and-forget: the endpoint upserts, and analytics
-  // must never be able to fail the page.
+  // must never be able to fail the page. The store's parts arrive one by one
+  // and the derived state is set a render after them, so every condition below
+  // is needed.
   const snapshotSent = React.useRef<string | null>(null);
+  const snapshotReady =
+    !isLoading &&
+    !!profile &&
+    profile.rating !== undefined &&
+    typeof userInfoData !== "string" &&
+    !!allSubmissionsData?.result &&
+    !!allRating?.result &&
+    !!contestData?.result &&
+    parsedSubs === allSubmissionsData &&
+    parsedRating === allRating;
+
   useEffect(() => {
-    if (isloading || unratedUser || !userInfo?.handle) return;
-    if (snapshotSent.current === userInfo.handle) return;
-    snapshotSent.current = userInfo.handle;
+    if (!snapshotReady || !profile) return;
+    const key = `${profile.handle}|${fetchedAt}`;
+    if (snapshotSent.current === key) return;
+    snapshotSent.current = key;
 
     const byMetric = Object.fromEntries(stand.map((r) => [r.metric, r.value]));
     postQuietly("/api/snapshot", {
-      handle: userInfo.handle,
-      rating: userInfo.rating ?? null,
-      maxRating: userInfo.maxRating ?? null,
-      rank: userInfo.rank ?? null,
-      maxRank: userInfo.maxRank ?? null,
+      handle: profile.handle,
+      rating: profile.rating ?? null,
+      maxRating: profile.maxRating ?? null,
+      rank: profile.rank ?? null,
+      maxRank: profile.maxRank ?? null,
       solved: total_Solved,
       submissions: questions,
       acRate: summary.acRate,
@@ -295,9 +336,9 @@ export function CodeforcesVisualizerComponent() {
       tagCounts: Object.fromEntries(TagStatistics.map((t) => [t.tag, t.count])),
     });
   }, [
-    isloading,
-    unratedUser,
-    userInfo,
+    snapshotReady,
+    fetchedAt,
+    profile,
     total_Solved,
     questions,
     summary.acRate,
@@ -312,175 +353,264 @@ export function CodeforcesVisualizerComponent() {
     TagStatistics,
   ]);
 
-  if (isloading) {
-    // One live region for the whole load, not one per skeleton bar, and no
-    // blurred scrim: the skeleton is already the shape of the page, so covering
-    // it with a frosted overlay was hiding the only thing it had to say.
-    return (
-      <div role="status" aria-busy="true" aria-live="polite">
-        <span className="sr-only">
-          Reading {username ? `${username}'s` : "the"} Codeforces history…
-        </span>
-        <Skeleton_Fragment
-          verdict={UsernamePopupisopen ? undefined : <CompetitiveProgrammingQuotes />}
-        />
-      </div>
-    );
-  }
+  const action =
+    "mt-4 border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
 
   // A failed fetch parks a string in the store. Without this the page fell
   // through and rendered a complete dossier for a placeholder handle called
   // "USER" — rank "unranked", 0 / peak 0, and a verdict in the red block.
-  if (typeof userInfoData === "string") {
+  if (storeError && !isLoading) {
+    const badHandle = userInfoData === "Username is not Valid";
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center gap-2 px-5 text-center">
         <h1 className="font-display text-title font-bold text-foreground">
           Could not load this dossier
         </h1>
         <p className="max-w-[46ch] text-body text-muted-foreground">
-          {userInfoData === "Username is not Valid"
-            ? "Codeforces has no user by that name. Check the spelling, then try another handle from the sidebar."
-            : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute."}
+          {badHandle
+            ? "Codeforces has no user by that name. Check the spelling."
+            : "Codeforces did not answer. Nothing is wrong with your handle."}
         </p>
+        <button
+          type="button"
+          className={action}
+          onClick={() => (badHandle ? setUsernamePopupisopen(true) : fetchData(username, true))}
+        >
+          {badHandle ? "Change handle" : "Try again"}
+        </button>
       </div>
     );
   }
 
-  if (unratedUser) {
-    return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center gap-2 px-6">
-        <h1 className="font-display text-title font-bold text-foreground">User is unrated</h1>
-        <p className="text-body text-muted-foreground">
-          This handle hasn&apos;t finished a rated contest yet.
-        </p>
-      </div>
-    );
-  }
+  const who = profile?.handle ?? username;
+  const done = subsReady && !isLoading;
 
   return (
     <>
-      {/* Masthead ------------------------------------------------------- */}
-      <div className="border-b border-rule px-5 pb-7 pt-8">
-        {/* Responses are cached for five minutes, so the timestamp doubles as
-            the way out of stale data. */}
-        <button
-          type="button"
-          onClick={() => fetchData(username, true)}
-          disabled={isLoading}
-          title="Refetch from Codeforces"
-          className="mb-4 block text-left transition-colors hover:text-muted-foreground disabled:opacity-50"
-        >
-          <Label caps>
-            Codeforces dossier · updated {sinceLabel(fetchedAt, now)}
-            <span className="ml-2 underline underline-offset-2">
-              {isLoading ? "refreshing…" : "↻ refresh"}
-            </span>
-          </Label>
-        </button>
-        <h1 className="break-words font-display text-title font-bold text-foreground sm:text-display">
-          {userData.handle}
-        </h1>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="bg-foreground px-2.5 py-1 text-label font-medium uppercase text-background">
-            {userData.rank}
-          </span>
-          <span className="font-mono text-meta tabular-nums text-muted-foreground">
-            {userData.rating}
-            <span className="text-faint"> / peak {userData.maxRating}</span>
-          </span>
-          <span className="font-mono text-meta tabular-nums text-foreground">
-            {delta30 === null ? "—" : signed(delta30)}{" "}
-            <span className="font-sans text-faint">last 30d</span>
-          </span>
-        </div>
+      {/* One live region for the whole load, not one per part. */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {done
+          ? `${who}'s dossier is ready.`
+          : `Reading ${who ? `${who}'s` : "the"} Codeforces history…`}
+      </div>
 
-        {/* The verdict — the page's one loud element. The sentence is set in the
-            text face; the damning figures switch to the display cut at the same
-            size, so the numbers speak in a different voice from the prose. */}
-        <div className="mt-7 border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
-          <Label caps className="mb-3 block text-alert">
-            The verdict
-          </Label>
-          <p className="max-w-[68ch] text-lead text-foreground [text-wrap:pretty]">
-            {verdict.map((part, i) =>
-              part.bold ? (
-                <span
-                  key={i}
-                  className={cn(
-                    "font-display font-bold tabular-nums",
-                    part.accent ? "text-alert" : "text-foreground"
+      {!profile ? (
+        <Skeleton_Fragment
+          verdict={UsernamePopupisopen ? undefined : <CompetitiveProgrammingQuotes />}
+        />
+      ) : (
+        <>
+          {/* Masthead --------------------------------------------------- */}
+          <div className="border-b border-rule px-5 pb-7 pt-8">
+            {/* Responses are cached for five minutes, so the timestamp doubles as
+                the way out of stale data. The status is its own block under
+                640 px, so the eyebrow is two lines in every state. */}
+            <button
+              type="button"
+              onClick={() => fetchData(username, true)}
+              disabled={isLoading || !subsReady}
+              title="Refetch from Codeforces"
+              className="mb-4 block text-left text-label transition-colors hover:text-muted-foreground disabled:opacity-50"
+            >
+              <Label caps className="block">
+                Codeforces dossier
+                <span className="block sm:inline">
+                  <span className="hidden sm:inline"> · </span>
+                  {!subsReady ? (
+                    "reading submissions…"
+                  ) : isLoading ? (
+                    "refreshing…"
+                  ) : (
+                    <>
+                      updated {sinceLabel(fetchedAt, now)}
+                      <span className="ml-2 underline underline-offset-2">↻ refresh</span>
+                    </>
                   )}
-                >
-                  {part.text}
+                </span>
+              </Label>
+            </button>
+            <h1 className="break-words font-display text-title font-bold text-foreground sm:text-display">
+              {userData.handle}
+            </h1>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <span className="bg-foreground px-2.5 py-1 text-label font-medium uppercase text-background">
+                {unrated ? "unrated" : userData.rank}
+              </span>
+              <span className="font-mono text-meta tabular-nums text-muted-foreground">
+                {unrated ? (
+                  "no rating yet"
+                ) : (
+                  <>
+                    {userData.rating}
+                    <span className="text-faint"> / peak {userData.maxRating}</span>
+                  </>
+                )}
+              </span>
+              {unrated ? null : ratingReady ? (
+                <span className="font-mono text-meta tabular-nums text-foreground">
+                  {delta30 === null ? "—" : signed(delta30)}{" "}
+                  <span className="font-sans text-faint">last 30d</span>
                 </span>
               ) : (
-                <React.Fragment key={i}>{part.text}</React.Fragment>
-              )
-            )}
-          </p>
+                <Bar className="h-4 w-24" />
+              )}
+            </div>
 
-          {/* The verdict names a weakness and then left you to find it yourself.
-              `weakTags` reads the submissions already in the store — no new
-              fetch, and specifically not the 5 MB problemset, which `/` has
-              never downloaded. Row grammar, not a button: label, tag, figure,
-              arrow. Red stays on the rule above; this is not a failure. */}
-          {weakest ? (
-            <Link
-              href={`/problems?tag=${encodeURIComponent(weakest.tag)}`}
-              className="group mt-4 inline-flex items-baseline gap-2.5 text-meta"
+            {/* The verdict — the page's one loud element. The sentence is set in
+                the text face; the damning figures switch to the display cut at
+                the same size, so the numbers speak in a different voice from
+                the prose. */}
+            <div
+              className={cn(
+                "mt-7 border-l-2 bg-background py-5 pl-6 pr-5",
+                subsReady && verdict ? "border-red-500" : "border-hair"
+              )}
             >
-              <Label caps>Weakest</Label>
-              <span className="font-display font-bold text-foreground underline-offset-4 group-hover:underline">
-                {weakest.tag}
-              </span>
-              <span className="font-mono tabular-nums text-faint">
-                {weakest.rate}% AC over {weakest.attempts} attempts
-              </span>
-              <span aria-hidden className="text-faint transition-transform group-hover:translate-x-0.5">
-                →
-              </span>
-            </Link>
-          ) : null}
-        </div>
-      </div>
+              <div className={VERDICT_BOX}>
+                {subsReady && verdict ? (
+                  <>
+                    <Label caps className="mb-3 block text-alert">
+                      The verdict
+                    </Label>
+                    <p className="max-w-[68ch] text-lead text-foreground [text-wrap:pretty]">
+                      {verdict.map((part, i) =>
+                        part.bold ? (
+                          <span
+                            key={i}
+                            className={cn(
+                              "font-display font-bold tabular-nums",
+                              part.accent ? "text-alert" : "text-foreground"
+                            )}
+                          >
+                            {part.text}
+                          </span>
+                        ) : (
+                          <React.Fragment key={i}>{part.text}</React.Fragment>
+                        )
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <CompetitiveProgrammingQuotes />
+                )}
+              </div>
 
-      {/* Stat strip ----------------------------------------------------- */}
-      <StatStrip
-        items={[
-          { label: "Solved", value: group(problemStats.solved) },
-          { label: "Submissions", value: group(problemStats.total) },
-          { label: "AC rate", value: `${summary.acRate}%` },
-          {
-            label: "Best rank",
-            value: bestRank === Number.MAX_SAFE_INTEGER ? "—" : group(bestRank),
-          },
-          { label: "Avg change", value: signed(Math.round(averageRatingChange)) },
-        ]}
-      />
+              {/* The verdict names a weakness and then left you to find it
+                  yourself. `weakTags` reads the submissions already in the
+                  store — no new fetch, and specifically not the 5 MB problemset,
+                  which `/` has never downloaded. The row is always reserved. */}
+              <div className="mt-4 min-h-8 sm:min-h-4">
+                {!subsReady ? (
+                  <Bar className="h-3 w-56" />
+                ) : weakest ? (
+                  <Link
+                    href={`/problems?tag=${encodeURIComponent(weakest.tag)}`}
+                    className="group inline-flex items-baseline gap-2.5 text-meta"
+                  >
+                    <Label caps>Weakest</Label>
+                    <span className="font-display font-bold text-foreground underline-offset-4 group-hover:underline">
+                      {weakest.tag}
+                    </span>
+                    <span className="font-mono tabular-nums text-faint">
+                      {weakest.rate}% AC over {weakest.attempts} attempts
+                    </span>
+                    <span
+                      aria-hidden
+                      className="text-faint transition-transform group-hover:translate-x-0.5"
+                    >
+                      →
+                    </span>
+                  </Link>
+                ) : null}
+              </div>
+            </div>
+          </div>
 
-      {/* Rating curve + stand meters ------------------------------------ */}
-      <div className="flex flex-col border-b border-rule xl:flex-row xl:items-stretch">
-        {/* The chart fills whatever height the Stand panel beside it settles on,
-            so the two columns end on the same rule instead of leaving a dead
-            band under a fixed-height plot. */}
-        <div className="flex min-w-0 flex-1 flex-col xl:border-r xl:border-rule">
-          <FigCaption aside={`${contestsParticipated} rated contests`}>
-            Rating against the rank ceiling
-          </FigCaption>
-          <RankBandChart
-            data={curve}
-            series={[{ key: "rating", label: "rating" }]}
-            className="min-h-[280px] flex-1"
+          {/* Stat strip ------------------------------------------------- */}
+          <StatStrip
+            items={[
+              {
+                label: "Solved",
+                value: subsReady ? group(problemStats.solved) : <StatValuePlaceholder />,
+              },
+              {
+                label: "Submissions",
+                value: subsReady ? group(problemStats.total) : <StatValuePlaceholder />,
+              },
+              {
+                label: "AC rate",
+                value: subsReady ? `${summary.acRate}%` : <StatValuePlaceholder />,
+              },
+              {
+                label: "Best rank",
+                value: !ratingReady ? (
+                  <StatValuePlaceholder />
+                ) : bestRank === Number.MAX_SAFE_INTEGER ? (
+                  "—"
+                ) : (
+                  group(bestRank)
+                ),
+              },
+              {
+                label: "Avg change",
+                value: !ratingReady ? (
+                  <StatValuePlaceholder />
+                ) : unrated ? (
+                  "—"
+                ) : (
+                  signed(Math.round(averageRatingChange))
+                ),
+              },
+            ]}
           />
-        </div>
-        <div className="shrink-0 border-t border-rule xl:w-[392px] xl:border-t-0">
-          <FigCaption>Stand parameters</FigCaption>
-          <StandParameters data={stand} contests={upcomingContests ?? []} />
-        </div>
-      </div>
 
-      {/* Coach ---------------------------------------------------------- */}
-      <ImprovementSuggestion userData={userData} problemStats={problemStats} />
+          {/* Rating curve + stand meters -------------------------------- */}
+          <div className="flex flex-col border-b border-rule xl:flex-row xl:items-stretch">
+            {/* The chart fills whatever height the Stand panel beside it settles
+                on, so the two columns end on the same rule instead of leaving a
+                dead band under a fixed-height plot. */}
+            <div className="flex min-w-0 flex-1 flex-col xl:border-r xl:border-rule">
+              <FigCaption
+                aside={
+                  ratingReady ? (
+                    `${contestsParticipated} rated contests`
+                  ) : (
+                    <Bar className="h-3 w-24" />
+                  )
+                }
+              >
+                Rating against the rank ceiling
+              </FigCaption>
+              {ratingReady ? (
+                <RankBandChart
+                  data={curve}
+                  series={[{ key: "rating", label: "rating" }]}
+                  className="min-h-[280px] flex-1"
+                />
+              ) : (
+                <Bar className="min-h-[280px] flex-1" />
+              )}
+            </div>
+            <div className="shrink-0 border-t border-rule xl:w-[392px] xl:border-t-0">
+              <FigCaption>Stand parameters</FigCaption>
+              <StandParameters
+                data={stand}
+                contests={upcomingContests}
+                loading={standLoading}
+              />
+            </div>
+          </div>
+
+          {/* Coach ------------------------------------------------------ */}
+          {unrated ? null : (
+            <ImprovementSuggestion
+              userData={userData}
+              problemStats={problemStats}
+              ready={subsReady}
+            />
+          )}
+        </>
+      )}
     </>
   );
 }

@@ -45,7 +45,8 @@ function writeCached(handle: string, text: string) {
 export function ImprovementSuggestion({
   userData,
   problemStats,
-}: ImprovementSuggestionProps) {
+  ready,
+}: ImprovementSuggestionProps & { ready: boolean }) {
   const { username } = useUsernameStore() as { username: string };
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -132,7 +133,7 @@ export function ImprovementSuggestion({
               content={suggestion}
               className="mb-4 max-w-[900px] text-body leading-[1.7] text-muted-foreground"
             />
-            <button type="button" className={action} onClick={getSuggestion} disabled={isLoading}>
+            <button type="button" className={action} onClick={getSuggestion} disabled={isLoading || !ready}>
               {isLoading ? "Generating…" : "Ask again"}
             </button>
           </>
@@ -141,13 +142,15 @@ export function ImprovementSuggestion({
             type="button"
             className={action}
             onClick={getSuggestion}
-            disabled={isLoading}
+            disabled={isLoading || !ready}
           >
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 inline h-3.5 w-3.5 animate-spin" />
                 Generating…
               </>
+            ) : !ready ? (
+              "Reading submissions…"
             ) : (
               "Get a personalized suggestion"
             )}
