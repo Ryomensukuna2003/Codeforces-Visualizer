@@ -12,7 +12,7 @@ import {
   THead,
   rowClass,
 } from "@/components/dossier/primitives";
-import { eyebrowFor, longDate, signed } from "@/lib/dossier";
+import { eyebrowFor, longDate, shortDate, signed } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
 
 type RecentAction = {
@@ -129,13 +129,24 @@ export default function BlogsPage() {
               rel="noopener noreferrer"
               className={rowClass}
             >
-              <TD first className="gap-3 py-3.5">
-                <span className="truncate text-body text-foreground">{title}</span>
-                {kind ? (
-                  <span className="shrink-0 border border-chip px-1.5 py-px text-label text-faint">
-                    {kind}
+              <TD
+                first
+                className="flex-col items-start justify-center gap-1 py-3.5 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <span className="min-w-0 text-body text-foreground max-sm:line-clamp-2 sm:truncate">
+                  {title}
+                  <span className="sr-only">, opens Codeforces</span>
+                </span>
+                <span className="flex min-w-0 items-center gap-2 sm:contents">
+                  {kind ? (
+                    <span className="shrink-0 border border-chip px-1.5 py-px text-label text-faint">
+                      {kind}
+                    </span>
+                  ) : null}
+                  <span className="truncate text-label text-faint sm:hidden">
+                    {entry.authorHandle} · {shortDate(action.timeSeconds)}
                   </span>
-                ) : null}
+                </span>
               </TD>
               <TD className="hidden w-[160px] sm:flex">
                 <span className="truncate text-meta text-muted-foreground">
@@ -148,7 +159,7 @@ export default function BlogsPage() {
               <TD
                 className={cn(
                   "w-[90px] font-mono text-meta font-semibold tabular-nums",
-                  entry.rating < 0 ? "text-alert" : "text-foreground"
+                  entry.rating < 0 ? "text-muted-foreground" : "text-foreground"
                 )}
               >
                 {signed(entry.rating)}
