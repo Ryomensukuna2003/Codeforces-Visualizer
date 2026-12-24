@@ -66,13 +66,13 @@ export function ModeToggle({ className }: ModeToggleProps) {
 }
 
 export function ThemeRow({ className }: ModeToggleProps) {
-  const { mounted, isDark, label, toggle } = useThemeToggle()
+  const { mounted, isDark, toggle } = useThemeToggle()
 
+  // No aria-label: the visible "Theme Dark change" is the name (WCAG 2.5.3).
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={label}
       className={cn(
         "flex w-full items-baseline gap-2 border-t border-rule px-[18px] py-3 text-left text-meta transition-colors hover:bg-rowhover",
         className
