@@ -168,7 +168,7 @@ export function SinceStrip({
           Progress by month
         </Link>
         <span className="col-span-2 min-w-0 truncate text-meta text-faint sm:order-2 sm:col-span-1 sm:flex-1">
-          {captionPending ? <Bar className="h-3 w-48" /> : aside}
+          {captionPending ? <Bar className="h-3 w-48" /> : aside || "\u00a0"}
         </span>
       </div>
       <StatStrip items={cells} />
