@@ -9,12 +9,8 @@ import { countMetric } from "@/components/Providers/fetchAPI";
 import { googleCalendarUrl, icsFilename, icsText } from "@/lib/calendar";
 import { Bar, StandRowPlaceholder } from "../skeleton-components";
 
-const SEG_WIDTH = 5;
-const SEG_GAP = 2;
-
-function calcSegments(w: number) {
-  return Math.max(4, Math.floor((w + SEG_GAP) / (SEG_WIDTH + SEG_GAP)));
-}
+const SEGMENTS = "repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px)";
+const SEGMENT_MASK = { maskImage: SEGMENTS, WebkitMaskImage: SEGMENTS };
 
 /** Luminance step per score. A low score is not a failure, so no red. */
 function meterFill(value: number | null): string {
@@ -43,43 +39,18 @@ function SegmentedStatBar({
   fillClass?: string;
   emptyClass?: string;
 }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [segments, setSegments] = React.useState(0);
-
-  React.useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setSegments(calcSegments(el.getBoundingClientRect().width));
-    const ro = new ResizeObserver(([entry]) => {
-      setSegments(calcSegments(entry.contentRect.width));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const filled =
-    value === null ? 0 : Math.round((Math.min(100, Math.max(0, value)) / 100) * segments);
+  const filled = value === null ? 0 : Math.min(100, Math.max(0, value));
 
   return (
     <div
-      ref={ref}
-      className={cn(
-        "flex w-full min-w-0 items-stretch gap-[2px]",
-        segments === 0 && "invisible",
-        className
-      )}
+      className={cn("w-full min-w-0", emptyClass, className)}
+      style={SEGMENT_MASK}
       role="img"
       aria-label={`${label}: ${
         value === null ? "not enough data yet" : `${value} out of 100`
       }.${description ? ` ${description}` : ""}`}
     >
-      {segments > 0 &&
-        Array.from({ length: segments }, (_, i) => (
-          <div
-            key={i}
-            className={cn("h-full min-w-0 flex-1", i < filled ? fillClass : emptyClass)}
-          />
-        ))}
+      <div className={cn("h-full", fillClass)} style={{ width: `${filled}%` }} />
     </div>
   );
 }
