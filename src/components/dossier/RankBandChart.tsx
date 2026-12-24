@@ -77,7 +77,12 @@ export function RankBandChart({
       className={cn("relative", height === undefined && "h-full", className)}
       style={height === undefined ? undefined : { height }}
     >
-      <CurvePlot data={data} series={series} xKey={xKey} domain={domain} bands={visibleBands} />
+      {/* ResponsiveContainer needs a definite height. In the overview's column
+          layout this box only has a min-height, so without the absolute wrapper
+          the curve measures 0 px tall below the xl breakpoint. */}
+      <div className="absolute inset-0">
+        <CurvePlot data={data} series={series} xKey={xKey} domain={domain} bands={visibleBands} />
+      </div>
 
       {/* Each band names itself, inside itself. The old overlay stacked all the
           names in one horizontal row at the top, which reads as an x-axis legend
