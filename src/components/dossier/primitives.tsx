@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { loadFailureText } from "@/lib/dossier";
-import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { sameHandle, useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 
 /**
@@ -593,11 +593,18 @@ export const actionButton =
 /** Shown where a failed part would have drawn; Try again refetches only the failed parts. */
 export function PartFailed({ text, className }: { text: string; className?: string }) {
   const retry = useStore((s: any) => s.retry) as () => void;
+  const retrying = useStore((s: any) => s.retrying) as boolean;
   return (
     <div className={className ?? "flex flex-col items-start gap-3"}>
       <p>{text}</p>
-      <button type="button" onClick={retry} className={actionButton}>
-        Try again
+      <button
+        type="button"
+        onClick={retry}
+        disabled={retrying}
+        aria-busy={retrying || undefined}
+        className={cn(actionButton, "disabled:opacity-60")}
+      >
+        {retrying ? "Trying again…" : "Try again"}
       </button>
     </div>
   );
@@ -639,6 +646,14 @@ export function DataFailed({
   text?: string;
 }) {
   const badHandle = error === "Username is not Valid";
+  const { myHandle, openHandleDialog } = useUsernameStore() as unknown as {
+    myHandle: string;
+    openHandleDialog: (mode: "view" | "mine") => void;
+  };
+  // A mistyped own handle must be corrected as the own handle, or every later
+  // visit reopens the broken one.
+  const changeHandle =
+    myHandle && sameHandle(handle, myHandle) ? () => openHandleDialog("mine") : onChangeHandle;
   return (
     <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
       <p className="max-w-[62ch] break-words">
@@ -646,7 +661,7 @@ export function DataFailed({
       </p>
       <button
         type="button"
-        onClick={badHandle ? onChangeHandle : onRetry}
+        onClick={badHandle ? changeHandle : onRetry}
         className={cn(actionButton, "mt-4")}
       >
         {badHandle ? "Change handle" : "Try again"}

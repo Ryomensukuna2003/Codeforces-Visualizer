@@ -87,7 +87,12 @@ export default function AnalysisPage() {
     const asked = wanted
       ? sorted.find((c: RatingEntry) => c.contestId === wanted)
       : undefined;
-    setSelectedContest((current) => asked ?? current ?? sorted[0] ?? null);
+    // Match the kept selection against this history: after a handle switch the
+    // old contest object belongs to someone else.
+    setSelectedContest(
+      (current) =>
+        asked ?? sorted.find((c: RatingEntry) => c.contestId === current?.contestId) ?? sorted[0] ?? null
+    );
   }, [allRating]);
 
   // Derived, not set from an effect: the extra render painted the "no

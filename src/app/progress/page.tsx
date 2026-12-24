@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { sameHandle, useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import { useVisitBaseline } from "@/components/dossier/useVisitBaseline";
 import {
@@ -102,7 +102,8 @@ const TH_CLASS = "px-2 py-2.5 text-right text-label font-medium uppercase text-f
 const TD_CLASS = "px-2 py-3 text-right font-mono text-meta tabular-nums first:pl-5 first:text-left last:pr-5";
 
 export default function ProgressPage() {
-  const { username } = useUsernameStore() as unknown as { username: string };
+  const { username, myHandle } = useUsernameStore() as unknown as { username: string; myHandle: string };
+  const mine = Boolean(myHandle) && sameHandle(username, myHandle);
   const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
     setUsernamePopupisopen: (isOpen: boolean) => void;
   };
@@ -152,7 +153,7 @@ export default function ProgressPage() {
   const windowCaption = isBaselineWindow
     ? baseline.source === "snapshot"
       ? `Since ${utcDate(baselineSec as number)}`
-      : `Since your last visit, ${longDate(baselineSec as number)}`
+      : `${mine ? "Since your last visit" : "Since you last looked"}, ${longDate(baselineSec as number)}`
     : `Last ${WINDOW_DAYS[selected as FixedWindow]} days`;
 
   const win = useMemo(

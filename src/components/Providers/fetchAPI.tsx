@@ -23,8 +23,7 @@ export const countMetric = (name: string) => postQuietly("/api/metric", { name }
 /** Bumped by every fetchData call, so a slow answer to an older call is dropped. */
 let latestRun = 0;
 let loadedHandle: string | null = null;
-/** A retry has its own token: a new load cancels a retry, a retry never cancels a load. */
-let retryRun = 0;
+/** One retry at a time; a new load cancels it, a retry never cancels a load. */
 let retryInFlight = false;
 
 const FEED_URL = "https://codeforces.com/api/recentActions?maxCount=100";
@@ -65,35 +64,35 @@ export const useStore = create(
         return;
       }
       const load = latestRun;
-      const mine = ++retryRun;
-      const current = () => load === latestRun && mine === retryRun;
+      const current = () => load === latestRun;
       retryInFlight = true;
+      // A part stays marked failed until its retry lands, so pages keep showing
+      // the failure (with "Trying again…") rather than an empty state.
+      set({ retrying: true });
       const pending: PartError = { ...state.partError };
-      for (const key of failed) delete pending[key];
-      set({ partError: pending });
-      let network = false;
+      let anyLoaded = false;
       try {
         await Promise.all(
           failed.map(async (key) => {
             try {
               const result = await partRequest(key, username, true);
               if (!current()) return;
-              if (typeof result.cachedAt !== "number") network = true;
-              set({ [PART_DATA[key]]: result.data });
+              anyLoaded = true;
+              delete pending[key];
+              set({ [PART_DATA[key]]: result.data, partError: { ...pending } });
             } catch (error) {
               console.error(`Failed to fetch ${key}:`, error);
-              if (!current()) return;
-              pending[key] = true;
-              set({ partError: { ...pending } });
             }
           })
         );
       } finally {
         retryInFlight = false;
+        set({ retrying: false });
       }
-      if (!current()) return;
-      set(network ? { fetchedAt: Date.now(), fromCache: false } : { fetchedAt: Date.now() });
+      if (current() && anyLoaded && !Object.keys(pending).length) set({ fetchedAt: Date.now() });
     },
+    /** A retry of failed parts is running. */
+    retrying: false,
     recentBlogs: null,
     /** The feed failed and there is no earlier copy to show. */
     feedError: false,
@@ -168,7 +167,9 @@ export const useStore = create(
           set({
             userInfoData: info.data,
             ...(history && { allRating: history.data }),
-            fetchedAt: asOf([info, history]) ?? Date.now(),
+            // First load of this handle only: a refresh keeps the old stamp until
+            // every part is in, or a failed part would read "updated just now".
+            ...(get().fetchedAt == null && { fetchedAt: asOf([info, history]) ?? Date.now() }),
           });
         });
         submissions.then((s) => s && current() && set({ allSubmissionsData: s.data }));
@@ -186,8 +187,7 @@ export const useStore = create(
         const stamp = asOf([info, subs, history]);
         set({
           // Drives the dossier masthead's "updated N min ago" eyebrow.
-          fetchedAt: stamp ?? Date.now(),
-          fromCache: stamp !== null,
+          ...(!Object.keys(parts).length && { fetchedAt: stamp ?? Date.now(), fromCache: stamp !== null }),
           isLoading: false,
         });
         // The denominator for `fetch:invalid-handle` and `fetch:unreachable`.

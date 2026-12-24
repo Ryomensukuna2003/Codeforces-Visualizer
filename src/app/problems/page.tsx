@@ -60,8 +60,7 @@ export default function ProblemsPage() {
   const [page, setPage] = useState(1);
   const [tagsSeeded, setTagsSeeded] = useState(activeTags.length > 0);
 
-  const { Attempted, username, setUsernamePopupisopen } = useUsernameStore() as unknown as {
-    Attempted: string[];
+  const { username, setUsernamePopupisopen } = useUsernameStore() as unknown as {
     username: string;
     setUsernamePopupisopen: (open: boolean) => void;
   };
@@ -110,14 +109,14 @@ export default function ProblemsPage() {
     };
   }, [reloadKey]);
 
-  // Prefer the store's own submission history so this page stands alone; fall
-  // back to `Attempted` if only that is populated.
+  // Only this handle's own submission history: the overview's `Attempted` list
+  // is not cleared on a handle switch, so falling back to it showed the
+  // previous handle's solves.
   const submissionsFailed = !!partError?.status && !allSubmissionsData;
-  const solved = useMemo(() => {
-    if (submissionsFailed) return new Set<string>();
-    const fromSubs = solvedKeys(allSubmissionsData);
-    return fromSubs.size ? fromSubs : new Set(Attempted);
-  }, [allSubmissionsData, Attempted, submissionsFailed]);
+  const solved = useMemo(
+    () => (submissionsFailed ? new Set<string>() : solvedKeys(allSubmissionsData)),
+    [allSubmissionsData, submissionsFailed]
+  );
 
   /** Weakest tags first — drives the pre-selected chip and the FOR YOU badges. */
   const weak = useMemo(() => weakTags(allSubmissionsData), [allSubmissionsData]);

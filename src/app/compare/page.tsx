@@ -77,11 +77,10 @@ function idleText(a: string, b: string): string {
   return `Add a second handle to compare with ${a || b}.`;
 }
 
-function writeCompareUrl(a: string, b: string, onScreen: string) {
+function writeCompareUrl(a: string, b: string) {
   const url = new URL(window.location.href);
   url.searchParams.set("vs", b);
-  if (onScreen && a.toLowerCase() === onScreen.toLowerCase()) url.searchParams.delete("you");
-  else url.searchParams.set("you", a);
+  url.searchParams.set("you", a);
   window.history.replaceState(null, "", url);
 }
 
@@ -140,7 +139,7 @@ export default function ComparePage() {
   useEffect(() => {
     if (!hydrated) return;
     setUser1((prev) => prev || myHandle || username);
-    if (!sameHandle(username, myHandle) && !new URLSearchParams(window.location.search).has("vs"))
+    if (myHandle && !sameHandle(username, myHandle) && !new URLSearchParams(window.location.search).has("vs"))
       setUser2((prev) => prev || username);
   }, [username, myHandle, hydrated]);
 
@@ -174,7 +173,7 @@ export default function ComparePage() {
       setRival(rb);
       const latest = sharedContests(ya.rating, rb.rating).at(-1);
       setOpenId(latest && window.matchMedia("(min-width: 768px)").matches ? latest.contestId : null);
-      writeCompareUrl(a, b, username);
+      writeCompareUrl(a, b);
       countMetric("compare:completed");
     } catch (error) {
       // `cachedGet` throws `{ status, comment }`, not an axios error.
@@ -217,7 +216,7 @@ export default function ComparePage() {
     setRival(you);
     const a = rival?.info?.result?.[0]?.handle;
     const b = you?.info?.result?.[0]?.handle;
-    if (a && b) writeCompareUrl(a, b, username);
+    if (a && b) writeCompareUrl(a, b);
   };
 
   const copyLink = async () => {
