@@ -430,14 +430,16 @@ export type ContestTimeline = {
 type Meta = { name: string; rating?: number };
 
 /** Codeforces reports 2147483647 for submissions that have no contest clock. */
-const MAX_CLOCK = 2147483646;
+const MAX_CLOCK = 86400;
+
+const SKIPPED_VERDICTS = new Set(["TESTING", "COMPILATION_ERROR", "SKIPPED", "PARTIAL"]);
 
 function sideMarks(payload: any, contestId: number, meta: Map<string, Meta>) {
   const subs = payload?.result ?? payload;
   const byProblem = new Map<string, { at: number; ok: boolean }[]>();
   if (!Array.isArray(subs)) return byProblem;
 
-  const kept: { index: string; at: number; ok: boolean }[] = [];
+  const kept: { index: string; at: number; ok: boolean; id: number }[] = [];
   for (const s of subs) {
     const p = s?.problem;
     const at = s?.relativeTimeSeconds;
@@ -450,10 +452,11 @@ function sideMarks(payload: any, contestId: number, meta: Map<string, Meta>) {
       at > MAX_CLOCK ||
       typeof p.index !== "string" ||
       typeof s.verdict !== "string" ||
-      s.verdict === "TESTING"
+      SKIPPED_VERDICTS.has(s.verdict) ||
+      s.author?.teamId !== undefined
     )
       continue;
-    kept.push({ index: p.index, at, ok: s.verdict === "OK" });
+    kept.push({ index: p.index, at, ok: s.verdict === "OK", id: typeof s.id === "number" ? s.id : 0 });
     if (!meta.has(p.index))
       meta.set(p.index, {
         name: typeof p.name === "string" ? p.name : "",
@@ -461,7 +464,7 @@ function sideMarks(payload: any, contestId: number, meta: Map<string, Meta>) {
       });
   }
 
-  kept.sort((a, b) => a.at - b.at);
+  kept.sort((a, b) => a.at - b.at || a.id - b.id);
   const done = new Set<string>();
   for (const k of kept) {
     if (done.has(k.index)) continue;
@@ -541,13 +544,16 @@ export function timelineSentence(t: ContestTimeline, you: string, rival: string)
   if (!t.rows.length) return "";
   const parts = [`${you} solved ${t.youSolved}, ${rival} solved ${t.rivalSolved}.`];
 
-  const firsts = (side: 1 | -1) => t.rows.filter((r) => r.first === side).map((r) => r.index);
-  const mineFirst = firsts(1);
-  const theirsFirst = firsts(-1);
-  const named: string[] = [];
-  if (mineFirst.length) named.push(`${you} on ${mineFirst.join(", ")}`);
-  if (theirsFirst.length) named.push(`${rival} on ${theirsFirst.join(", ")}`);
-  if (named.length) parts.push(`First to solve: ${named.join("; ")}.`);
+  const pick = (test: (y: number | null, r: number | null) => boolean) =>
+    t.rows.filter((row) => test(row.you.solvedAt, row.rival.solvedAt)).map((row) => row.index);
+  const lists: [string[], (l: string) => string][] = [
+    [pick((y, r) => y !== null && r !== null && y < r), (l) => `${you} was faster on ${l}.`],
+    [pick((y, r) => y !== null && r !== null && r < y), (l) => `${rival} was faster on ${l}.`],
+    [pick((y, r) => y !== null && y === r), (l) => `Same time on ${l}.`],
+    [pick((y, r) => y !== null && r === null), (l) => `Only ${you} solved ${l}.`],
+    [pick((y, r) => y === null && r !== null), (l) => `Only ${rival} solved ${l}.`],
+  ];
+  for (const [list, say] of lists) if (list.length) parts.push(say(list.join(", ")));
 
   if (t.rows.every((r) => r.you.marks.length === 0))
     parts.push(`${you} has no in-contest submissions on record.`);

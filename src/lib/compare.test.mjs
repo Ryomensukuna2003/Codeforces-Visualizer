@@ -178,6 +178,7 @@ const junk = contestTimeline(
     sub(1, "A", 100, "OK", "PRACTICE"),
     sub(1, "A", 100, "OK", "VIRTUAL"),
     sub(1, "A", 2147483647),
+    sub(1, "A", 100000),
     sub(1, "A", 100, "TESTING"),
     sub(1, "A", -1),
     sub(1, 7, 100),
@@ -265,7 +266,7 @@ const benq = payload([
 const round = contestTimeline(tourist, benq, 2262);
 assert.equal(
   timelineSentence(round, "tourist", "Benq"),
-  "tourist solved 4, Benq solved 5. First to solve: tourist on A2; Benq on A1, B, C, D."
+  "tourist solved 4, Benq solved 5. tourist was faster on A2. Benq was faster on A1, B, C. Only Benq solved D."
 );
 assert.deepEqual(round.rows.map((r) => sideText(r.you).text), ["0:06", "0:08", "0:28 +1", "1:22", "—"]);
 assert.deepEqual(round.rows.map((r) => sideText(r.rival).text), ["0:03", "0:10", "0:19", "0:46", "2:38"]);
@@ -274,7 +275,7 @@ assert.equal(round.lastAt, 9480);
 // One side with nothing, nobody solved, and the rival omitted from "first".
 assert.equal(
   timelineSentence(contestTimeline(payload([]), payload([sub(5, "A", 60)]), 5), "x", "y"),
-  "x solved 0, y solved 1. First to solve: y on A. x has no in-contest submissions on record."
+  "x solved 0, y solved 1. Only y solved A. x has no in-contest submissions on record."
 );
 assert.equal(
   timelineSentence(contestTimeline(payload([sub(5, "A", 60, "WRONG_ANSWER")]), payload([sub(5, "A", 70, "WRONG_ANSWER")]), 5), "x", "y"),
@@ -308,3 +309,46 @@ assert.ok(
   text(buildH2HVerdict({ ...neutralBase, youRating: 1700, neutral: true })).includes("tourist is level on rating today."),
 );
 console.log("compare: neutral verdict names both handles — ok");
+
+/* review fixes: excluded verdicts, teams, ordering, summary sentence --------- */
+
+for (const v of ["COMPILATION_ERROR", "SKIPPED", "PARTIAL", "TESTING"]) {
+  const t = contestTimeline(payload([sub(1, "A", 100, v), sub(1, "A", 200, "WRONG_ANSWER")]), payload([]), 1).rows[0];
+  assert.equal(t.you.failed, 1, `${v} adds no failed mark`);
+  assert.equal(t.you.marks.length, 1, v);
+}
+assert.equal(
+  contestTimeline(payload([sub(1, "A", 100, "CHALLENGED")]), payload([]), 1).rows[0].you.failed,
+  1,
+  "CHALLENGED stays a failure"
+);
+const team = { ...sub(1, "A", 100), author: { participantType: "CONTESTANT", teamId: 9 } };
+assert.equal(contestTimeline(payload([team]), payload([]), 1).rows.length, 0, "team submissions give no mark");
+assert.equal(contestTimeline(payload([sub(1, "A", 100000)]), payload([]), 1).rows.length, 0, "past the 24 h clock");
+
+const sameSecond = contestTimeline(
+  payload([{ ...sub(1, "A", 500), id: 20 }, { ...sub(1, "A", 500, "WRONG_ANSWER"), id: 10 }]),
+  payload([]),
+  1
+).rows[0];
+assert.equal(sameSecond.you.failed, 1, "same second: lower id first");
+assert.equal(sameSecond.you.solvedAt, 500);
+
+const allTie = contestTimeline(payload([sub(3, "A", 60), sub(3, "B", 90)]), payload([sub(3, "A", 60), sub(3, "B", 90)]), 3);
+assert.equal(timelineSentence(allTie, "x", "y"), "x solved 2, y solved 2. Same time on A, B.");
+const mixed = contestTimeline(payload([sub(3, "A", 60), sub(3, "B", 90)]), payload([sub(3, "A", 60), sub(3, "C", 10)]), 3);
+assert.equal(
+  timelineSentence(mixed, "x", "y"),
+  "x solved 2, y solved 2. Same time on A. Only x solved B. Only y solved C."
+);
+const nalaayakk = contestTimeline(
+  payload([sub(4, "A", 240), sub(4, "C", 100, "WRONG_ANSWER"), sub(4, "C", 200, "WRONG_ANSWER")]),
+  payload(["A", "B", "C", "D", "E", "F1"].map((i, k) => sub(4, i, k === 0 ? 300 : 600 + k))),
+  4
+);
+assert.equal(
+  timelineSentence(nalaayakk, "nalaayakk", "Jaimin_Joshi"),
+  "nalaayakk solved 1, Jaimin_Joshi solved 6. nalaayakk was faster on A. Only Jaimin_Joshi solved B, C, D, E, F1."
+);
+
+console.log("compare: excluded verdicts, teams, id order, faster/only sentence — ok");
