@@ -16,12 +16,12 @@ function calcSegments(w: number) {
   return Math.max(4, Math.floor((w + SEG_GAP) / (SEG_WIDTH + SEG_GAP)));
 }
 
-/** Luminance step per score — red below 35 is urgency, not hue. */
+/** Luminance step per score. A low score is not a failure, so no red. */
 function meterFill(value: number | null): string {
   if (value === null) return "bg-hair";
-  if (value >= 60) return "bg-foreground";
-  if (value >= 35) return "bg-tier-2";
-  return "bg-red-500";
+  if (value > 66) return "bg-foreground";
+  if (value >= 34) return "bg-muted-foreground";
+  return "bg-faint";
 }
 
 /** The Stand meter — 5px segments on a 2px pitch, filled to the score. */
@@ -154,6 +154,13 @@ export function StandParameters({
     return () => clearInterval(id);
   }, []);
 
+  const lowest = data
+    .filter((r) => r.value !== null && !loading?.includes(r.metric))
+    .reduce<StandRadarDatum | null>(
+      (min, r) => (min === null || (r.value as number) < (min.value as number) ? r : min),
+      null
+    )?.metric;
+
   const [nextContest, ...rest] = contests ?? [];
   const secondRow =
     "flex min-h-[35px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5 max-md:min-h-[44px]";
@@ -178,7 +185,8 @@ export function StandParameters({
             className="h-4 min-w-0 flex-1"
             fillClass={meterFill(row.value)}
           />
-          <span className="w-7 shrink-0 text-right font-mono text-meta tabular-nums text-faint">
+          <span className="flex w-[72px] shrink-0 items-baseline justify-end gap-1.5 text-right font-mono text-meta tabular-nums text-faint">
+            {row.metric === lowest ? <span className="text-label">lowest</span> : null}
             {row.value ?? "—"}
           </span>
         </div>
@@ -193,7 +201,7 @@ export function StandParameters({
         <div className="flex items-center justify-between gap-3 px-5 py-3">
           <Label className="shrink-0 whitespace-nowrap">Next contest</Label>
           {contestsFailed ? (
-            <span className="text-meta text-faint">could not load</span>
+            <span className="text-meta text-faint">The contest list did not load.</span>
           ) : contests === null ? (
             <span className="flex h-[1.35em] items-center text-meta">
               <Bar className="h-3 w-28" />
