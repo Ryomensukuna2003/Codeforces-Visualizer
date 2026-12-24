@@ -10,7 +10,7 @@ import { ImprovementSuggestion } from "./ImprovementSuggestion";
 import { RankBandChart } from "./dossier/RankBandChart";
 import { SinceStrip } from "./dossier/SinceStrip";
 import { StandParameters } from "./dossier/StandParameters";
-import { DataFailed, FigCaption, Label, PartFailed, StatStrip } from "./dossier/primitives";
+import { actionButton, DataFailed, FigCaption, Label, PartFailed, StatStrip } from "./dossier/primitives";
 import { buildStandRadarData } from "@/lib/stand-radar-metrics";
 import { group, shortDate, signed } from "@/lib/dossier";
 import Link from "next/link";
@@ -384,8 +384,10 @@ export function CodeforcesVisualizerComponent() {
     }
   };
 
-  const control =
-    "inline-flex h-11 items-center justify-center border border-field px-3.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground md:h-10";
+  const control = cn(
+    actionButton,
+    "inline-flex h-11 items-center justify-center py-0 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground md:h-10"
+  );
 
   // A failed fetch parks a string in the store. Without this the page fell
   // through and rendered a complete dossier for a placeholder handle called
