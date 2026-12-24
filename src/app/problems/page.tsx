@@ -252,7 +252,9 @@ export default function ProblemsPage() {
         <FigCaption
           aside={
             profilePending ? (
-              <Skeleton className="h-3 w-32" />
+              <span className="inline-flex h-[1.45em] items-center">
+                <Skeleton className="h-3 w-32" />
+              </span>
             ) : (
               <span className="text-alert">{wallNote}</span>
             )

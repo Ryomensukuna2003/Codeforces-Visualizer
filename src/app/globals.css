@@ -203,6 +203,10 @@
   html[data-handle] .handle-hidden {
     display: none;
   }
+  /* The reverse: a block the server renders for a stored handle it cannot see. */
+  html:not([data-handle]) .handle-shown {
+    display: none;
+  }
 
   /* No native spinners — the stepper chrome fights the square grid, and the
      rating fields are stepped with the keyboard or typed directly. */

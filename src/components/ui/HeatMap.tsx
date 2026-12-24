@@ -76,10 +76,10 @@ export function HeatMapGraph({ data }: HeatMapGraphProps) {
           rather than floating in it as a smaller bordered box. */}
       <div className="flex flex-wrap items-stretch border-b border-hair text-meta">
         <span className="flex items-center py-3 pl-5 pr-6 text-faint">
-          Total <span className="ml-2 text-meta tabular-nums text-foreground">{total.toLocaleString()}</span>
+          Total <span className="ml-2 text-meta tabular-nums text-foreground">{data.length ? total.toLocaleString() : "—"}</span>
         </span>
         <span className="flex items-center py-3 pr-6 text-faint">
-          Busiest day <span className="ml-2 text-meta tabular-nums text-foreground">{max_submissions.toLocaleString()}</span>
+          Busiest day <span className="ml-2 text-meta tabular-nums text-foreground">{data.length ? max_submissions.toLocaleString() : "—"}</span>
         </span>
         <div className="flex-1" />
         <Select value={timeRange} onValueChange={setTimeRange}>

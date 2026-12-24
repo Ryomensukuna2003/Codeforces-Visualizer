@@ -308,9 +308,10 @@ export default function SubmissionsPage() {
         ) : null}
       </div>
 
-      {/* Tempo ----------------------------------------------------------- */}
-      {tempo.length ? (
-        <div className="border-b border-rule">
+      {/* Drawn before data so the table does not move. The server cannot see the
+          stored handle, so CSS hides the block when there is none. */}
+      {tempo.length || (!allSubmissionsData?.result && !storeFailed && !partError?.status) ? (
+        <div className={cn("border-b border-rule", !tempo.length && "handle-shown")}>
           <FigCaption>Submission tempo</FigCaption>
           <HeatMapGraph data={tempo} />
         </div>
