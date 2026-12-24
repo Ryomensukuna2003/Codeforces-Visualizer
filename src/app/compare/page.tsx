@@ -6,8 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric } from "@/components/Providers/fetchAPI";
-import { useToast } from "@/hooks/use-toast";
 import { cachedGet, TTL } from "@/lib/api-cache";
+import { HANDLE_RE } from "@/lib/analytics";
 import { cn, reachFloor } from "@/lib/utils";
 import {
   buildH2HVerdict,
@@ -28,11 +28,13 @@ import {
   Notice,
   PageHeader,
   Pagination,
+  Row,
   RatingRange,
   StatStrip,
   TD,
   TH,
   THead,
+  Table,
   TagList,
   rowClass,
 } from "@/components/dossier/primitives";
@@ -41,11 +43,10 @@ import { group, longDate, ratingText, shortDate, signed } from "@/lib/dossier";
 /** The three payloads a comparison needs, per handle. */
 type Payloads = { info: any; subs: any; rating: any };
 
-const CONTEST_TABS = ["RECENT", "BIGGEST WINS", "BIGGEST LOSSES"] as const;
+const CONTEST_TABS = ["Recent", "Biggest wins", "Biggest losses"] as const;
 type ContestTab = (typeof CONTEST_TABS)[number];
 
 const PER_PAGE = 50;
-const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 /**
  * Fetch one handle through the same read-through cache the rest of the app uses.
@@ -65,8 +66,30 @@ async function loadHandle(handle: string): Promise<Payloads> {
   return { info: info.data, subs: subs.data, rating: rating.data };
 }
 
+const actionButton =
+  "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
+
+type Problem = { text: string; retry: boolean };
+
+function idleText(a: string, b: string): string {
+  if (!a && !b) return "Enter two handles.";
+  return `Add a second handle to compare with ${a || b}.`;
+}
+
+function writeCompareUrl(a: string, b: string, onScreen: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("vs", b);
+  if (onScreen && a.toLowerCase() === onScreen.toLowerCase()) url.searchParams.delete("you");
+  else url.searchParams.set("you", a);
+  window.history.replaceState(null, "", url);
+}
+
+function validHandle(value: string | null | undefined): string {
+  const v = value?.trim() ?? "";
+  return HANDLE_RE.test(v) ? v : "";
+}
+
 export default function ComparePage() {
-  const { toast } = useToast();
   const { username } = useUsernameStore() as { username: string };
 
   const [user1, setUser1] = useState("");
@@ -74,80 +97,114 @@ export default function ComparePage() {
   const [you, setYou] = useState<Payloads | null>(null);
   const [rival, setRival] = useState<Payloads | null>(null);
   const [isfetching, setisfetching] = useState(false);
-  const [tab, setTab] = useState<ContestTab>("RECENT");
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  const [tab, setTab] = useState<ContestTab>("Recent");
   const [page, setPage] = useState(1);
   const [from, setFrom] = useState(800);
   const [to, setTo] = useState(1100);
 
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    const persist = (useUsernameStore as any).persist;
+    if (!persist || persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+    return persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+
+  useEffect(() => {
+    if (copy === "idle") return;
+    const id = setTimeout(() => setCopy("idle"), 2000);
+    return () => clearTimeout(id);
+  }, [copy]);
+
   // The sidebar's "add a rival" lands here — start from the handle already in view.
   useEffect(() => {
+    if (!hydrated) return;
     setUser1((prev) => prev || username);
-  }, [username]);
+  }, [username, hydrated]);
 
-  const compare = async () => {
+  const run = async (a: string, b: string, fromUrl = false) => {
     setYou(null);
     setRival(null);
     setPage(1);
+    setProblem(null);
 
-    const a = user1.trim();
-    const b = user2.trim();
     if (!a || !b) {
-      toast({
-        variant: "destructive",
-        title: "Set both handles",
-        description: "Enter a handle on each side to score the head-to-head.",
-      });
+      setProblem({ text: idleText(a, b), retry: false });
       return;
     }
     // Case-insensitive: the old check let `Yzm007` against `yzm007` through and
     // rendered a perfect tie in every cell.
     if (a.toLowerCase() === b.toLowerCase()) {
-      toast({
-        variant: "destructive",
-        title: "Same handle twice",
-        description: "Pick two different handles.",
-      });
+      setProblem({ text: "Enter two different handles.", retry: false });
       return;
     }
 
+    if (fromUrl) countMetric("compare:url");
     setisfetching(true);
     try {
-      // Both sides at once. The old page awaited them one after the other.
       const [ya, rb] = await Promise.all([
         loadHandle(a).catch((e) => Promise.reject(Object.assign(e, { handle: a }))),
         loadHandle(b).catch((e) => Promise.reject(Object.assign(e, { handle: b }))),
       ]);
       setYou(ya);
       setRival(rb);
+      writeCompareUrl(a, b, username);
       countMetric("compare:completed");
     } catch (error) {
-      // `cachedGet` throws `{ status, comment }`, not an axios error — reading
-      // `error.response.status` here would silently stop the "no such handle"
-      // toast from ever firing.
+      // `cachedGet` throws `{ status, comment }`, not an axios error.
       const status = (error as any)?.status;
       const comment: string = (error as any)?.comment ?? "";
       const who = (error as any)?.handle;
       const badHandle = status === 400 || /handle|not found/i.test(comment);
-      // `compare:failed` has been in METRICS since it was written and nothing
-      // ever fired it, so this route has reported nothing about itself at all.
       countMetric("compare:failed");
-      toast({
-        variant: "destructive",
-        title: badHandle ? "No such handle" : "Could not reach Codeforces",
-        description: badHandle
-          ? `Codeforces has no user called ${who}. Check the spelling.`
-          : "Nothing wrong with these handles — try again in a minute.",
+      setProblem({
+        text: badHandle
+          ? `Codeforces has no user named ${who}. Check the spelling.`
+          : `Codeforces did not answer for ${who}. Try again in a minute.`,
+        retry: true,
       });
     } finally {
       setisfetching(false);
     }
   };
 
+  const compare = () => run(user1.trim(), user2.trim());
+
+  const autoRan = React.useRef(false);
+  useEffect(() => {
+    if (autoRan.current || !hydrated) return;
+    autoRan.current = true;
+    const p = new URLSearchParams(window.location.search);
+    const vs = validHandle(p.get("vs"));
+    if (!vs) return;
+    const a = validHandle(p.get("you")) || validHandle(p.get("handle")) || validHandle(username);
+    if (!a) return;
+    setUser1(a);
+    setUser2(vs);
+    run(a, vs, true);
+  }, [hydrated]);
+
   const swap = () => {
     setUser1(user2);
     setUser2(user1);
     setYou(rival);
     setRival(you);
+    const a = rival?.info?.result?.[0]?.handle;
+    const b = you?.info?.result?.[0]?.handle;
+    if (a && b) writeCompareUrl(a, b, username);
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopy("copied");
+    } catch {
+      setCopy("failed");
+    }
   };
 
   /* Derived ------------------------------------------------------------- */
@@ -166,6 +223,8 @@ export default function ComparePage() {
     () => (you && rival ? gapSeries(you.rating, rival.rating) : []),
     [you, rival]
   );
+
+  const gapPeak = useMemo(() => Math.max(1, ...gaps.map((g) => Math.abs(g.gap))), [gaps]);
 
   const solved = useMemo(
     () => ({
@@ -193,8 +252,8 @@ export default function ComparePage() {
 
   const contestRows = useMemo(() => {
     const rows = [...shared];
-    if (tab === "RECENT") rows.reverse();
-    else if (tab === "BIGGEST WINS")
+    if (tab === "Recent") rows.reverse();
+    else if (tab === "Biggest wins")
       rows.sort((a, b) => (b.outcome === 1 ? b.margin : 0) - (a.outcome === 1 ? a.margin : 0));
     else rows.sort((a, b) => (b.outcome === -1 ? b.margin : 0) - (a.outcome === -1 ? a.margin : 0));
     return rows.slice(0, 20);
@@ -219,7 +278,7 @@ export default function ComparePage() {
 
   const loaded = Boolean(profiles.you && profiles.rival);
   const handleInput =
-    "w-full bg-transparent font-display text-stat font-bold text-foreground placeholder:text-faint";
+    "min-h-[44px] w-full bg-transparent font-display text-stat font-bold text-foreground placeholder:font-normal placeholder:text-faint";
 
   /** One line of raw profile per side — the six mirrored bars, compressed. */
   const profileLine = (p: any, payload: Payloads | null, count: number) =>
@@ -239,17 +298,7 @@ export default function ComparePage() {
       <PageHeader
         eyebrow="Head to head"
         title="Compare"
-        intro="Score any two Codeforces handles head to head: who finished ahead in every contest you both entered, how the rating gap moved between you, which topics they have solved and you have not, and which of those problems sit inside your current range."
-        actions={
-          <button
-            type="button"
-            onClick={compare}
-            disabled={isfetching}
-            className="bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50 max-md:min-h-[44px]"
-          >
-            {isfetching ? "Fetching…" : "Compare"}
-          </button>
-        }
+        intro="Two handles, head to head: who finished ahead in shared contests, how the rating gap moved, and what one has solved that the other has not."
       />
 
       {/* Handles -------------------------------------------------------- */}
@@ -262,7 +311,7 @@ export default function ComparePage() {
             <input
               id="user1"
               value={user1}
-              placeholder="your handle"
+              placeholder="handle"
               onChange={(e) => setUser1(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && compare()}
               className={handleInput}
@@ -281,7 +330,7 @@ export default function ComparePage() {
           type="button"
           onClick={swap}
           aria-label="Swap the two handles"
-          className="flex w-full shrink-0 items-center justify-center border-hair py-3 transition-colors hover:bg-rowhover sm:w-[190px] sm:border-r sm:py-0"
+          className="flex min-h-[44px] w-full shrink-0 items-center justify-center border-hair py-3 transition-colors hover:bg-rowhover sm:w-[190px] sm:border-r sm:py-0"
         >
           <ArrowRightLeft className="h-5 w-5 text-faint" />
         </button>
@@ -294,7 +343,7 @@ export default function ComparePage() {
             <input
               id="user2"
               value={user2}
-              placeholder="their handle"
+              placeholder="handle"
               onChange={(e) => setUser2(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && compare()}
               className={handleInput}
@@ -307,12 +356,39 @@ export default function ComparePage() {
           </div>
           {profileLine(profiles.rival, rival, diff.theirs)}
         </div>
+
+        <div className="flex border-t border-hair sm:w-[190px] sm:border-l sm:border-t-0">
+          <button
+            type="button"
+            onClick={compare}
+            disabled={isfetching}
+            className="min-h-[44px] w-full bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {isfetching ? "Reading…" : "Compare"}
+          </button>
+        </div>
       </div>
 
       {!loaded ? (
-        <Notice>
-          {isfetching ? "Reading both histories…" : "Enter two handles to score the head-to-head."}
-        </Notice>
+        problem ? (
+          <div role="alert">
+            <Notice
+              action={
+                problem.retry ? (
+                  <button type="button" onClick={compare} className={actionButton}>
+                    Try again
+                  </button>
+                ) : undefined
+              }
+            >
+              {problem.text}
+            </Notice>
+          </div>
+        ) : (
+          <Notice>
+            {isfetching ? "Reading both histories…" : idleText(user1.trim(), user2.trim())}
+          </Notice>
+        )
       ) : (
         <>
           {/* The verdict — same treatment as the overview's -------------- */}
@@ -338,6 +414,12 @@ export default function ComparePage() {
                   )
                 )}
               </p>
+              <button type="button" onClick={copyLink} className={cn(actionButton, "mt-4 min-w-[120px]")}>
+                {copy === "copied" ? "Link copied" : copy === "failed" ? "Copy failed" : "Copy link"}
+              </button>
+              <span role="status" className="sr-only">
+                {copy === "copied" ? "Link copied" : copy === "failed" ? "Copy failed" : ""}
+              </span>
             </div>
           </div>
 
@@ -369,10 +451,28 @@ export default function ComparePage() {
               <FigCaption aside={`${signed(gaps[gaps.length - 1].gap)} today`}>
                 Rating gap, carried forward between contests
               </FigCaption>
-              <DeltaRow
-                data={gaps.map((g) => ({ label: shortDate(g.t), delta: g.gap }))}
-                height={140}
-              />
+              <div
+                role="img"
+                aria-label={`Rating gap after each of ${gaps.length} contests. Largest lead ${signed(
+                  Math.max(...gaps.map((g) => g.gap))
+                )}, largest deficit ${signed(Math.min(...gaps.map((g) => g.gap)))}, today ${signed(
+                  gaps[gaps.length - 1].gap
+                )}.`}
+                className="relative"
+              >
+                <DeltaRow
+                  data={gaps.map((g) => ({ label: shortDate(g.t), delta: g.gap }))}
+                  height={140}
+                />
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 left-5 flex flex-col justify-between py-1 text-label text-faint"
+                >
+                  <span>{signed(gapPeak)}</span>
+                  <span>0</span>
+                  <span>{signed(-gapPeak)}</span>
+                </div>
+              </div>
             </div>
           ) : null}
 
@@ -380,7 +480,11 @@ export default function ComparePage() {
           <div className="flex flex-wrap items-stretch border-b border-rule">
             <FigCaption
               className="flex-1 border-b-0"
-              aside={record.met > 20 ? `showing 20 of ${group(record.met)}` : undefined}
+              aside={
+                record.met > 20
+                  ? `margin = worse rank ÷ better rank · showing 20 of ${group(record.met)}`
+                  : "margin = worse rank ÷ better rank"
+              }
             >
               Contests you both entered
             </FigCaption>
@@ -393,36 +497,42 @@ export default function ComparePage() {
 
           {record.met ? (
             <>
-              <THead>
-                <TH first>Contest</TH>
-                <TH className="w-[96px]">You</TH>
-                <TH className="w-[96px]">Them</TH>
-                <TH className="w-[120px] sm:w-[160px]">Margin</TH>
-              </THead>
-              {contestRows.map((c) => (
-                <ContestRow key={c.contestId} c={c} />
-              ))}
+              <Table label="Contests you both entered">
+                <THead>
+                  <TH first className="max-sm:hidden">Contest</TH>
+                  <TH className="w-[96px] max-sm:hidden">You</TH>
+                  <TH className="w-[96px] max-sm:hidden">Them</TH>
+                  <TH className="w-[160px] max-sm:hidden">Margin</TH>
+                </THead>
+                {contestRows.map((c) => (
+                  <ContestRow key={c.contestId} c={c} />
+                ))}
+              </Table>
             </>
           ) : (
-            <Notice>These two have never been in the same rated contest.</Notice>
+            <Notice>
+              {profiles.you?.handle} and {profiles.rival?.handle} have no rated contest in common.
+            </Notice>
           )}
 
           {/* Tag ledger --------------------------------------------------- */}
           {ledger.length >= 3 ? (
             <>
               <FigCaption aside="problems only one of you has solved">By topic</FigCaption>
-              <THead>
-                <TH first>Tag</TH>
-                <TH className="w-[86px]">Only you</TH>
-                <TH className="w-[110px] sm:w-[160px]">
-                  <span className="sr-only">Balance</span>
-                </TH>
-                <TH className="w-[96px]">Only them</TH>
-                <TH className="hidden w-[70px] sm:flex">Both</TH>
-              </THead>
-              {ledger.map((r) => (
-                <TagRow key={r.tag} row={r} />
-              ))}
+              <Table label="Problems only one of you has solved, by topic">
+                <THead>
+                  <TH first>Tag</TH>
+                  <TH className="w-[64px] text-center sm:w-[86px]">Only you</TH>
+                  <TH className="hidden w-[160px] sm:flex">
+                    <span className="sr-only">Balance</span>
+                  </TH>
+                  <TH className="w-[64px] text-center sm:w-[96px]">Only them</TH>
+                  <TH className="hidden w-[70px] sm:flex">Both</TH>
+                </THead>
+                {ledger.map((r) => (
+                  <TagRow key={r.tag} row={r} />
+                ))}
+              </Table>
             </>
           ) : null}
 
@@ -431,7 +541,7 @@ export default function ComparePage() {
             What they have solved that you have not
           </FigCaption>
           <div className="flex flex-wrap border-b border-rule">
-            <FilterCell className={stackedCell}>
+            <FilterCell stacked>
               <RatingRange
                 from={from}
                 to={to}
@@ -445,16 +555,17 @@ export default function ComparePage() {
                 }}
               />
             </FilterCell>
-            <FilterCell className={stackedCell}>
+            <FilterCell stacked>
               <span className="text-faint">newest of their solves first</span>
             </FilterCell>
           </div>
 
           {visible.length ? (
             <>
+              <Table label="Problems they solved that you have not">
               <THead>
                 <TH first>Problem</TH>
-                <TH className="w-[80px]">Rating</TH>
+                <TH className="w-[56px]">Rating</TH>
                 <TH className="hidden w-[110px] sm:flex">They solved</TH>
               </THead>
               {visible.map((p) => (
@@ -470,13 +581,13 @@ export default function ComparePage() {
                   className={rowClass}
                 >
                   <TD first className="gap-3 py-3">
-                    <span className="shrink-0 truncate text-body text-foreground">
+                    <span className="min-w-0 flex-1 truncate text-body text-foreground">
                       {p.contestId}
                       {p.index}. {p.name}
                     </span>
-                    <TagList tags={p.tags} />
+                    <TagList tags={p.tags} className="max-sm:hidden" />
                   </TD>
-                  <TD className={cn("w-[80px] font-mono tabular-nums", ratingText(p.rating))}>
+                  <TD className={cn("w-[56px] font-mono tabular-nums", ratingText(p.rating))}>
                     <span className="text-meta">{p.rating ?? "—"}</span>
                   </TD>
                   <TD className="hidden w-[110px] font-mono text-meta tabular-nums text-faint sm:flex">
@@ -484,6 +595,7 @@ export default function ComparePage() {
                   </TD>
                 </Link>
               ))}
+              </Table>
               <Pagination page={page} totalPages={totalPages} onPage={setPage} />
             </>
           ) : (
@@ -504,40 +616,53 @@ export default function ComparePage() {
 function ContestRow({ c }: { c: SharedContest }) {
   const won = c.outcome === 1;
   const drawn = c.outcome === 0;
-  // Reads out from the centre: right when you won, left when you lost. Log-scaled
-  // and capped, so one 64x blowout does not pin every other row to a stub.
-  const width = Math.min(50, (Math.log2(c.margin) / 6) * 50);
+  // log10 over four decades: 264x fills about 60 % and 4601x about 92 % of the half track.
+  const width = Math.min(1, Math.log10(c.margin) / 4) * 50;
 
   return (
     <Link
       href={`https://codeforces.com/contest/${c.contestId}`}
       target="_blank"
       rel="noopener noreferrer"
-      className={cn(rowClass, !won && !drawn && "bg-flag")}
+      className={cn(
+        rowClass,
+        "max-sm:grid max-sm:grid-cols-[1fr_auto_auto_auto] max-sm:gap-x-3 max-sm:px-5 max-sm:py-3",
+        !won && !drawn && "bg-flag"
+      )}
     >
-      <TD first className="min-w-0 flex-col items-start justify-center py-3">
-        <span className="w-full truncate text-body text-foreground">{c.contestName}</span>
-        <span className="mt-[5px] text-label text-faint">
+      <TD
+        first
+        className="min-w-0 flex-col items-start justify-center py-3 max-sm:col-span-4 max-sm:px-0 max-sm:py-0"
+      >
+        <span className="w-full text-body text-foreground max-sm:line-clamp-2 max-sm:whitespace-normal sm:truncate">
+          {c.contestName}
+        </span>
+        <span className="mt-[5px] text-label text-faint max-sm:hidden">
           {longDate(c.ratingUpdateTimeSeconds)}
         </span>
       </TD>
+      <TD className="justify-start px-0 text-label text-faint sm:hidden">
+        {longDate(c.ratingUpdateTimeSeconds)}
+      </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "font-mono text-meta tabular-nums max-sm:px-0 sm:w-[96px]",
           won ? "font-semibold text-foreground" : "text-muted-foreground"
         )}
       >
-        #{group(c.youRank)}
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">You</span>#
+        {group(c.youRank)}
       </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "font-mono text-meta tabular-nums max-sm:px-0 sm:w-[96px]",
           !won && !drawn ? "font-semibold text-alert" : "text-muted-foreground"
         )}
       >
-        #{group(c.rivalRank)}
+        <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">Them</span>#
+        {group(c.rivalRank)}
       </TD>
-      <TD className="w-[120px] gap-3 sm:w-[160px]">
+      <TD className="gap-3 max-sm:px-0 sm:w-[160px]">
         <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
           {!drawn ? (
             <div
@@ -566,20 +691,20 @@ function TagRow({ row }: { row: TagLedgerRow }) {
   const behind = row.onlyTheirs > row.onlyYours;
 
   return (
-    <div className={cn(rowClass, "items-center")}>
+    <Row className="items-center">
       <TD first className="py-3">
         <span className="truncate text-body text-foreground">{row.tag}</span>
       </TD>
       <TD
         className={cn(
-          "w-[86px] font-mono text-meta tabular-nums",
+          "w-[64px] font-mono text-meta tabular-nums sm:w-[86px]",
           behind ? "text-muted-foreground" : "text-foreground"
         )}
       >
         {group(row.onlyYours)}
       </TD>
-      <TD className="w-[110px] sm:w-[160px]">
-        <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
+      <TD className="hidden w-[160px] sm:flex">
+        <div className="relative h-1.5 flex-1 bg-track">
           <div
             className="absolute inset-y-0 bg-muted-foreground"
             style={{ left: `${50 - yoursW}%`, width: `${yoursW}%` }}
@@ -588,14 +713,12 @@ function TagRow({ row }: { row: TagLedgerRow }) {
             className="absolute inset-y-0 bg-foreground"
             style={{ left: "50%", width: `${theirsW}%` }}
           />
-          {/* The axis the two sides diverge from — without it the pair reads as
-              one bar with an arbitrary seam. */}
           <div className="absolute -bottom-0.5 -top-0.5 left-1/2 w-px bg-rule" />
         </div>
       </TD>
       <TD
         className={cn(
-          "w-[96px] font-mono text-meta tabular-nums",
+          "w-[64px] font-mono text-meta tabular-nums sm:w-[96px]",
           behind ? "font-semibold text-foreground" : "text-muted-foreground"
         )}
       >
@@ -604,6 +727,6 @@ function TagRow({ row }: { row: TagLedgerRow }) {
       <TD className="hidden w-[70px] font-mono text-meta tabular-nums text-faint sm:flex">
         {group(row.both)}
       </TD>
-    </div>
+    </Row>
   );
 }
