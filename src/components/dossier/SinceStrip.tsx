@@ -109,7 +109,7 @@ export function SinceStrip({
   }
 
   if (!subs || !week) {
-    for (const label of ["Solved", "Hardest", "This week"]) {
+    for (const label of ["New solves", "Hardest", "This week"]) {
       cells.push({ label, value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
     }
   } else {
