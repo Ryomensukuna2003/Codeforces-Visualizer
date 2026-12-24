@@ -142,7 +142,7 @@ export function SinceStrip({
         <span className="text-meta font-medium text-muted-foreground">{title}</span>
         <Link
           href="/progress"
-          className="justify-self-end text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-sm:-my-2.5 max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center sm:order-3"
+          className="justify-self-end text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-md:-my-2.5 max-md:inline-flex max-md:min-h-[44px] max-md:items-center sm:order-3"
         >
           Progress by month
         </Link>
