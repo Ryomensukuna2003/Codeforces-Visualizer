@@ -163,7 +163,10 @@ export default async function Image({
     : undefined;
 
   try {
-    return new ImageResponse(<Card {...card} />, { ...size, fonts, headers });
+    // ImageResponse renders lazily inside its body stream, so only reading the
+    // body here lets a render failure reach the fallback below.
+    const image = new ImageResponse(<Card {...card} />, { ...size, fonts, headers });
+    return new Response(await image.arrayBuffer(), { headers: image.headers });
   } catch {
     return new ImageResponse(<Card handle={handle} line={FALLBACK_LINE} />, {
       ...size,

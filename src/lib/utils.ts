@@ -488,6 +488,8 @@ export function buildVerdict(
 ): VerdictPart[] {
   const split = acRateSplit(allSubmissionsData, userRating);
   const d30 = deltaLast30d(allRating);
+  const ratedThisMonth =
+    deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600) !== null;
   const fail = dominantFailureTag(allSubmissionsData);
   const parts: VerdictPart[] = [];
 
@@ -498,7 +500,13 @@ export function buildVerdict(
   }
 
   if (d30 === null) {
-    parts.push({ text: "No rated contest in the last 30 days. " });
+    // deltaLast30d is also null when the only contest in the window is the
+    // first one, which has no "before" to compare with.
+    parts.push({
+      text: ratedThisMonth
+        ? "Your first rated contest was in the last 30 days. "
+        : "No rated contest in the last 30 days. ",
+    });
   } else if (d30 > 0 && lopsided) {
     parts.push({ text: "You are improving — but only below " });
     parts.push({ text: String(split.pivot), bold: true });

@@ -262,11 +262,14 @@ export default function ProgressPage() {
   const stripItems: Stat[] = [
     {
       label: "Rating",
-      value: win.ratingDelta !== null ? signed(win.ratingDelta) : "—",
+      value:
+        win.ratingDelta === null || (win.ratingFirst && win.contests.length === 1)
+          ? "—"
+          : signed(win.ratingDelta),
       note:
         win.ratingDelta === null
           ? "no rated contest"
-          : win.ratingFirst
+          : win.ratingFirst && win.contests.length === 1
             ? "first rated contest"
             : `${win.ratingFrom} → ${win.ratingTo}`,
     },

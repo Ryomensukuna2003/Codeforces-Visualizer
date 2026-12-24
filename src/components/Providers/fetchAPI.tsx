@@ -124,6 +124,8 @@ export const useStore = create(
         countMetric("overview:loaded");
       } catch (error) {
         if (!current()) return;
+        // End this run, so a slower answer from it cannot replace the error.
+        latestRun++;
         console.error("Failed to fetch data:", error);
         // Codeforces answers a bad handle with 400 and a `comment` naming it.
         // Anything else — offline, DNS, a Codeforces outage, a 5xx — is not the

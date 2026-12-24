@@ -334,6 +334,8 @@ export default function AnalysisPage() {
 
       {!selectedContest ? (
         <Notice>Pick any rated contest above to see where the round went.</Notice>
+      ) : !allSubmissionsData?.result ? (
+        <Notice>Reading submissions…</Notice>
       ) : (
         <>
           <StatStrip

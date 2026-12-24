@@ -256,7 +256,7 @@ export default function ProblemsPage() {
                     <div
                       key={r.rating}
                       role="img"
-                      title={`:  of  solved (%)`}
+                      title={`${r.rating}: ${r.solved} of ${r.total} solved (${r.pct}%)`}
                       aria-label={`${r.rating}: ${r.solved} of ${r.total} solved`}
                       className={cn(
                         "flex h-full flex-1 flex-col justify-end bg-track",
