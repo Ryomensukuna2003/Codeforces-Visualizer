@@ -4,11 +4,12 @@ import * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { postQuietly, useStore } from "./Providers/fetchAPI";
+import { countMetric, postQuietly, useStore } from "./Providers/fetchAPI";
 import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
 import { RankBandChart } from "./dossier/RankBandChart";
+import { SinceStrip } from "./dossier/SinceStrip";
 import { StandParameters } from "./dossier/StandParameters";
 import { FigCaption, Label, StatStrip } from "./dossier/primitives";
 import { buildStandRadarData } from "@/lib/stand-radar-metrics";
@@ -353,6 +354,30 @@ export function CodeforcesVisualizerComponent() {
     TagStatistics,
   ]);
 
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const id = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(id);
+  }, [copied]);
+  const copyLink = async () => {
+    if (!profile) return;
+    const url = `${location.origin}/u/${profile.handle}`;
+    try {
+      if (typeof navigator.share === "function" && window.matchMedia("(max-width: 767px)").matches) {
+        await navigator.share({ title: `${profile.handle} on CF Stats`, url });
+        countMetric("share:copied");
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      countMetric("share:copied");
+      setCopied(true);
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") return;
+      window.prompt("Copy this link", url);
+    }
+  };
+
   const action =
     "mt-4 border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
 
@@ -405,13 +430,7 @@ export function CodeforcesVisualizerComponent() {
             {/* Responses are cached for five minutes, so the timestamp doubles as
                 the way out of stale data. The status is its own block under
                 640 px, so the eyebrow is two lines in every state. */}
-            <button
-              type="button"
-              onClick={() => fetchData(username, true)}
-              disabled={isLoading || !subsReady}
-              title="Refetch from Codeforces"
-              className="mb-4 block text-left text-label transition-colors hover:text-muted-foreground disabled:opacity-50"
-            >
+            <div className="mb-4 text-label">
               <Label caps className="block">
                 Codeforces dossier
                 <span className="block sm:inline">
@@ -423,12 +442,31 @@ export function CodeforcesVisualizerComponent() {
                   ) : (
                     <>
                       updated {sinceLabel(fetchedAt, now)}
-                      <span className="ml-2 underline underline-offset-2">↻ refresh</span>
+                      <button
+                        type="button"
+                        onClick={() => fetchData(username, true)}
+                        title="Refetch from Codeforces"
+                        className="ml-2 uppercase underline underline-offset-2 transition-colors hover:text-muted-foreground"
+                      >
+                        ↻ refresh
+                      </button>
+                      {unrated ? null : (
+                        <button
+                          type="button"
+                          onClick={copyLink}
+                          className="ml-3 inline-block min-w-[11ch] text-left uppercase underline underline-offset-2 transition-colors hover:text-muted-foreground"
+                        >
+                          {copied ? "link copied" : "copy link"}
+                        </button>
+                      )}
                     </>
                   )}
                 </span>
               </Label>
-            </button>
+              <span role="status" className="sr-only">
+                {copied ? "Link copied" : ""}
+              </span>
+            </div>
             <h1 className="break-words font-display text-title font-bold text-foreground sm:text-display">
               {userData.handle}
             </h1>
@@ -499,19 +537,19 @@ export function CodeforcesVisualizerComponent() {
                   yourself. `weakTags` reads the submissions already in the
                   store — no new fetch, and specifically not the 5 MB problemset,
                   which `/` has never downloaded. The row is always reserved. */}
-              <div className="mt-4 min-h-8 sm:min-h-4">
+              <div className="mt-4 min-h-[44px] md:min-h-4">
                 {!subsReady ? (
                   <Bar className="h-3 w-56" />
                 ) : weakest ? (
                   <Link
                     href={`/problems?tag=${encodeURIComponent(weakest.tag)}`}
-                    className="group inline-flex items-baseline gap-2.5 text-meta"
+                    className="group inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-meta max-md:min-h-[44px] max-md:items-center"
                   >
                     <Label caps>Weakest</Label>
                     <span className="font-display font-bold text-foreground underline-offset-4 group-hover:underline">
                       {weakest.tag}
                     </span>
-                    <span className="font-mono tabular-nums text-faint">
+                    <span className="whitespace-nowrap font-mono tabular-nums text-faint">
                       {weakest.rate}% AC over {weakest.attempts} attempts
                     </span>
                     <span
@@ -525,6 +563,14 @@ export function CodeforcesVisualizerComponent() {
               </div>
             </div>
           </div>
+
+          <SinceStrip
+            handle={username}
+            rating={userData.rating}
+            subs={subsReady ? allSubmissionsData.result : null}
+            ratings={ratingReady ? allRating.result : null}
+            nowMs={now}
+          />
 
           {/* Stat strip ------------------------------------------------- */}
           <StatStrip
