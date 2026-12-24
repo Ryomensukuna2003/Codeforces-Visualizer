@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../../components/Providers/fetchAPI";
 import {
   BoxTabs,
+  DataFailed,
   Notice,
   PageHeader,
   Row,
@@ -12,7 +13,6 @@ import {
   TH,
   THead,
   Table,
-  actionButton,
 } from "@/components/dossier/primitives";
 import { eyebrowFor, longDate, shortDate, signed } from "@/lib/dossier";
 import { cn } from "@/lib/utils";
@@ -149,7 +149,10 @@ export default function BlogsPage() {
                     </span>
                   ) : null}
                   <span className="truncate text-label text-faint sm:hidden">
-                    {entry.authorHandle} · {shortDate(action.timeSeconds)}
+                    {entry.authorHandle}
+                    {entry.creationTimeSeconds
+                      ? ` · ${shortDate(entry.creationTimeSeconds)}`
+                      : ""}
                   </span>
                 </span>
               </TD>
@@ -174,15 +177,13 @@ export default function BlogsPage() {
         })}
         </Table>
       ) : feedError && !recentBlogs ? (
-        <Notice
-          action={
-            <button type="button" onClick={() => fetchFeed(true)} className={actionButton}>
-              Try again
-            </button>
-          }
-        >
-          The Codeforces feed did not answer. Try again in a minute.
-        </Notice>
+        <DataFailed
+          error="feed"
+          handle=""
+          text="The Codeforces feed did not answer. Try again in a minute."
+          onRetry={() => fetchFeed(true)}
+          onChangeHandle={() => {}}
+        />
       ) : (
         <Notice>
           {entries.length
