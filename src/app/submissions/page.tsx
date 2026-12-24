@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useStore } from "@/components/Providers/fetchAPI";
+import { PartFailed, useStore } from "@/components/Providers/fetchAPI";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { HeatMapGraph } from "@/components/ui/HeatMap";
 import {
@@ -16,6 +16,7 @@ import {
   EmptyOrLoading,
   FigCaption,
   FilterCell,
+  Notice,
   Label,
   PageHeader,
   Pagination,
@@ -51,7 +52,7 @@ const ANY = "__any__";
 const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 export default function SubmissionsPage() {
-  const { allSubmissionsData, isLoading } = useStore() as any;
+  const { allSubmissionsData, isLoading, partError } = useStore() as any;
   const { username } = useUsernameStore() as any;
 
   const [verdict, setVerdict] = useState<VerdictFilter>("ALL");
@@ -376,6 +377,10 @@ export default function SubmissionsPage() {
             </Link>
           );
         })
+      ) : partError?.status ? (
+        <Notice>
+          <PartFailed text="Submissions did not load." />
+        </Notice>
       ) : (
         <EmptyOrLoading
           loading={isLoading}

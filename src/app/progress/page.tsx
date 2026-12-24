@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric, useStore } from "@/components/Providers/fetchAPI";
+import { countMetric, PartFailed, useStore } from "@/components/Providers/fetchAPI";
 import { useVisitBaseline } from "@/components/dossier/useVisitBaseline";
 import {
   BoxTabs,
@@ -95,7 +95,7 @@ const TD_CLASS = "px-2 py-3 text-right font-mono text-meta tabular-nums first:pl
 
 export default function ProgressPage() {
   const { username } = useUsernameStore() as unknown as { username: string };
-  const { userInfoData, allSubmissionsData, allRating } = useStore() as any;
+  const { userInfoData, allSubmissionsData, allRating, partError } = useStore() as any;
   const baseline = useVisitBaseline(username || undefined);
 
   const [nowSec, setNowSec] = useState<number | null>(null);
@@ -236,6 +236,17 @@ export default function ProgressPage() {
       <>
         {header}
         <Notice>{loadFailureText(userInfoData)}</Notice>
+      </>
+    );
+  }
+
+  if (partError?.status && !rawSubs) {
+    return (
+      <>
+        {header}
+        <Notice>
+          <PartFailed text="Submissions did not load." />
+        </Notice>
       </>
     );
   }

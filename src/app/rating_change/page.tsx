@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useStore } from "../../components/Providers/fetchAPI";
+import { PartFailed, useStore } from "../../components/Providers/fetchAPI";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { RankBandChart, DeltaRow } from "@/components/dossier/RankBandChart";
 import {
   BoxTabs,
   EmptyOrLoading,
   FigCaption,
+  Notice,
   PageHeader,
   Pagination,
   StatStrip,
@@ -44,7 +45,7 @@ const MATCHERS: Record<Tab, (name: string) => boolean> = {
 const PER_PAGE = 100;
 
 export default function ContestsPage() {
-  const { allRating, isLoading } = useStore() as any;
+  const { allRating, isLoading, partError } = useStore() as any;
   const { username } = useUsernameStore() as any;
   const [tab, setTab] = useState<Tab>("ALL");
   const [page, setPage] = useState(1);
@@ -251,6 +252,10 @@ export default function ContestsPage() {
             </Link>
           );
         })
+      ) : partError?.rating ? (
+        <Notice>
+          <PartFailed text="Rating history did not load." />
+        </Notice>
       ) : (
         <EmptyOrLoading
           loading={isLoading}

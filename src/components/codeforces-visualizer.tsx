@@ -4,7 +4,7 @@ import * as React from "react";
 import { useState, useEffect, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric, postQuietly, useStore } from "./Providers/fetchAPI";
+import { countMetric, PartFailed, postQuietly, useStore, type PartError } from "./Providers/fetchAPI";
 import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
 import { ImprovementSuggestion } from "./ImprovementSuggestion";
@@ -80,6 +80,7 @@ export function CodeforcesVisualizerComponent() {
     allSubmissionsData,
     allRating,
     contestData,
+    partError,
     fetchedAt,
     isLoading,
     fetchData,
@@ -88,6 +89,7 @@ export function CodeforcesVisualizerComponent() {
     allSubmissionsData: any;
     allRating: any;
     contestData: any;
+    partError: PartError;
     fetchedAt: number | null;
     isLoading: boolean;
     fetchData: (username: string, force?: boolean) => void;
@@ -106,6 +108,9 @@ export function CodeforcesVisualizerComponent() {
   const unrated = !!profile && profile.rating === undefined;
   const ratingReady = !!allRating?.result && parsedRating === allRating;
   const subsReady = !!allSubmissionsData?.result && parsedSubs === allSubmissionsData;
+  const subsFailed = !!partError.status && !allSubmissionsData?.result;
+  const ratingFailed = !!partError.rating && !allRating?.result;
+  const contestsFailed = !!partError.contests && !contestData?.result;
 
   useEffect(() => {
     // The store parks a string here when the fetch failed. Which string decides
@@ -282,10 +287,18 @@ export function CodeforcesVisualizerComponent() {
       LineGraphData,
     ]
   );
-  const standLoading = [
-    ...(subsReady ? [] : SUBMISSION_METRICS),
-    ...(ratingReady ? [] : RATING_METRICS),
+  const failedMetrics = [
+    ...(subsFailed ? SUBMISSION_METRICS : []),
+    ...(ratingFailed ? RATING_METRICS : []),
   ];
+  const standLoading = [
+    ...(subsReady || subsFailed ? [] : SUBMISSION_METRICS),
+    ...(ratingReady || ratingFailed ? [] : RATING_METRICS),
+  ];
+  const standShown = failedMetrics.length
+    ? stand.map((r) => (failedMetrics.includes(r.metric) ? { ...r, value: null } : r))
+    : stand;
+  const blank = (failed: boolean) => (failed ? "—" : <StatValuePlaceholder />);
 
   // Record one snapshot per handle per day, from the numbers actually on screen
   // rather than from mid-parse locals — what gets stored is then exactly what
@@ -416,6 +429,8 @@ export function CodeforcesVisualizerComponent() {
       <div role="status" aria-live="polite" className="sr-only">
         {done
           ? `${who}'s dossier is ready.`
+          : subsFailed && !isLoading
+          ? "Submissions did not load."
           : `Reading ${who ? `${who}'s` : "the"} Codeforces history…`}
       </div>
 
@@ -435,7 +450,9 @@ export function CodeforcesVisualizerComponent() {
                 Codeforces dossier
                 <span className="block sm:inline">
                   <span className="hidden sm:inline"> · </span>
-                  {!subsReady ? (
+                  {subsFailed && !isLoading ? (
+                    "submissions did not load"
+                  ) : !subsReady ? (
                     "reading submissions…"
                   ) : isLoading ? (
                     "refreshing…"
@@ -489,6 +506,8 @@ export function CodeforcesVisualizerComponent() {
                   {delta30 === null ? "—" : signed(delta30)}{" "}
                   <span className="font-sans text-faint">last 30d</span>
                 </span>
+              ) : ratingFailed ? (
+                <span className="font-mono text-meta text-faint">—</span>
               ) : (
                 <Bar className="h-4 w-24" />
               )}
@@ -528,6 +547,13 @@ export function CodeforcesVisualizerComponent() {
                       )}
                     </p>
                   </>
+                ) : subsFailed ? (
+                  <PartFailed
+                    text="Submissions did not load. The numbers that need them are blank."
+                    className="flex flex-col items-start gap-3 text-body text-muted-foreground"
+                  />
+                ) : ratingFailed ? (
+                  <p className="text-body text-muted-foreground">Needs your rating history.</p>
                 ) : (
                   <CompetitiveProgrammingQuotes />
                 )}
@@ -538,7 +564,7 @@ export function CodeforcesVisualizerComponent() {
                   store — no new fetch, and specifically not the 5 MB problemset,
                   which `/` has never downloaded. The row is always reserved. */}
               <div className="mt-4 min-h-[44px] md:min-h-4">
-                {!subsReady ? (
+                {subsFailed ? null : !subsReady ? (
                   <Bar className="h-3 w-56" />
                 ) : weakest ? (
                   <Link
@@ -577,20 +603,20 @@ export function CodeforcesVisualizerComponent() {
             items={[
               {
                 label: "Solved",
-                value: subsReady ? group(problemStats.solved) : <StatValuePlaceholder />,
+                value: subsReady ? group(problemStats.solved) : blank(subsFailed),
               },
               {
                 label: "Submissions",
-                value: subsReady ? group(problemStats.total) : <StatValuePlaceholder />,
+                value: subsReady ? group(problemStats.total) : blank(subsFailed),
               },
               {
                 label: "AC rate",
-                value: subsReady ? `${summary.acRate}%` : <StatValuePlaceholder />,
+                value: subsReady ? `${summary.acRate}%` : blank(subsFailed),
               },
               {
                 label: "Best rank",
                 value: !ratingReady ? (
-                  <StatValuePlaceholder />
+                  blank(ratingFailed)
                 ) : bestRank === Number.MAX_SAFE_INTEGER ? (
                   "—"
                 ) : (
@@ -600,7 +626,7 @@ export function CodeforcesVisualizerComponent() {
               {
                 label: "Avg change",
                 value: !ratingReady ? (
-                  <StatValuePlaceholder />
+                  blank(ratingFailed)
                 ) : unrated ? (
                   "—"
                 ) : (
@@ -620,6 +646,8 @@ export function CodeforcesVisualizerComponent() {
                 aside={
                   ratingReady ? (
                     `${contestsParticipated} rated contests`
+                  ) : ratingFailed ? (
+                    "—"
                   ) : (
                     <Bar className="h-3 w-24" />
                   )
@@ -633,6 +661,10 @@ export function CodeforcesVisualizerComponent() {
                   series={[{ key: "rating", label: "rating" }]}
                   className="min-h-[280px] flex-1"
                 />
+              ) : ratingFailed ? (
+                <div className="flex min-h-[280px] flex-1 items-center justify-center px-5 text-center text-body text-muted-foreground">
+                  <PartFailed text="Rating history did not load." />
+                </div>
               ) : (
                 <Bar className="min-h-[280px] flex-1" />
               )}
@@ -640,9 +672,10 @@ export function CodeforcesVisualizerComponent() {
             <div className="shrink-0 border-t border-rule xl:w-[392px] xl:border-t-0">
               <FigCaption>Stand parameters</FigCaption>
               <StandParameters
-                data={stand}
+                data={standShown}
                 contests={upcomingContests}
                 loading={standLoading}
+                contestsFailed={contestsFailed}
               />
             </div>
           </div>
