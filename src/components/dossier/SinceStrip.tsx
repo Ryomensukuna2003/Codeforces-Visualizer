@@ -114,7 +114,7 @@ export function SinceStrip({
     }
   } else {
     cells.push({
-      label: "Solved",
+      label: "New solves",
       value: stats.solved > 0 ? `+${group(stats.solved)}` : "0",
       note: note(aboveNote(stats.solved, stats.rated, stats.solvedAbove, pivot)),
     });

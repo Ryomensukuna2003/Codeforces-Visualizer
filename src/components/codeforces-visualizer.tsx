@@ -599,7 +599,7 @@ export function CodeforcesVisualizerComponent() {
           <StatStrip
             items={[
               {
-                label: "Solved",
+                label: "Solved, all time",
                 value: subsReady ? group(problemStats.solved) : blank(subsFailed),
               },
               {
