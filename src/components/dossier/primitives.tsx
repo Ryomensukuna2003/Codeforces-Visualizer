@@ -205,11 +205,33 @@ export function FigCaption({
 
 /* Table ------------------------------------------------------------------- */
 
+export function Table({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div role="table" aria-label={label} className={className}>
+      {children}
+    </div>
+  );
+}
+
+export function Row({ className, ...props }: React.ComponentPropsWithoutRef<"div">) {
+  return <div role="row" className={cn(rowClass, className)} {...props} />;
+}
+
 /** Column headers stay put on 100-row pages. */
 export function THead({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-10 flex items-stretch border-b border-rule bg-inset">
-      {children}
+    <div role="rowgroup" className="sticky top-0 z-10 border-b border-rule bg-inset">
+      <div role="row" className="flex items-stretch">
+        {children}
+      </div>
     </div>
   );
 }
@@ -225,6 +247,7 @@ export function TH({
 }) {
   return (
     <div
+      role="columnheader"
       className={cn(
         "flex items-center py-2.5 text-label font-medium uppercase text-faint",
         first ? "flex-1 px-5" : "shrink-0 justify-center px-2",
@@ -254,6 +277,7 @@ export function TD({
 }) {
   return (
     <div
+      role="cell"
       className={cn(
         "flex items-center",
         // Data cells never wrap — a two-line date in a one-line row reads as a
