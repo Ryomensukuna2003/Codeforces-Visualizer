@@ -10,7 +10,10 @@ import {
   FigCaption,
   Notice,
   PageHeader,
+  Row,
+  RowLink,
   StatStrip,
+  Table,
   TagChip,
   PartFailed,
 } from "@/components/dossier/primitives";
@@ -200,10 +203,26 @@ export default function AnalysisPage() {
     return out.sort((a, b) => a.index.localeCompare(b.index));
   }, [problemSummaries, contestLength]);
 
-  const axisTicks = useMemo(
-    () => [0, 0.25, 0.5, 0.75, 1].map((f) => axisTick(contestLength * f)),
-    [contestLength]
-  );
+  const axisTicks = useMemo(() => {
+    const step = Math.ceil(contestLength / 4 / 900) * 900;
+    const times: number[] = [];
+    for (let t = 0; t < contestLength; t += step) times.push(t);
+    times.push(contestLength);
+    const interior = times.slice(1, -1);
+    const middle = interior.reduce<number | null>(
+      (best, t) =>
+        best === null || Math.abs(t - contestLength / 2) < Math.abs(best - contestLength / 2)
+          ? t
+          : best,
+      null
+    );
+    return times.map((t, i) => ({
+      label: axisTick(t),
+      pct: (t / contestLength) * 100,
+      edge: i === 0 ? "start" : i === times.length - 1 ? "end" : "mid",
+      small: i === 0 || i === times.length - 1 || t === middle,
+    }));
+  }, [contestLength]);
 
   const costTags = useMemo(
     () => timeCostPerTag(problemSummaries, wastedByProblem).slice(0, 6),
@@ -236,12 +255,9 @@ export default function AnalysisPage() {
             aria-label="Contest"
             className="h-auto min-h-[44px] gap-4 border-0 bg-inset px-5 py-3 hover:bg-rowhover"
           >
-            <span className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left">
-              <SelectValue placeholder="Select a contest to analyze" />
-              <span className="hidden shrink-0 text-meta text-faint sm:inline">
-                {Math.max(0, contests.length - (selectedContest ? 1 : 0))} more contests
-              </span>
-            </span>
+            <SelectValue placeholder="Select a contest to analyze">
+              {selectedContest?.contestName}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent className="rounded-none">
             {contests.map((c) => (
@@ -381,21 +397,22 @@ export default function AnalysisPage() {
                 <div className="mb-3 mt-1.5 flex gap-3.5">
                   <span className="w-[112px] shrink-0" aria-hidden />
                   <span className="hidden w-[42px] shrink-0 sm:block" aria-hidden />
-                  <div className="relative flex min-w-0 flex-1">
-                    {axisTicks.slice(0, -1).map((t, i) => (
+                  <div className="relative h-4 min-w-0 flex-1">
+                    {axisTicks.map((t) => (
                       <span
-                        key={t + i}
+                        key={t.pct}
                         className={cn(
-                          "flex-1 text-label tabular-nums text-faint",
-                          i % 2 === 1 && "max-sm:hidden"
+                          "absolute top-0 whitespace-nowrap text-label tabular-nums text-faint",
+                          t.edge === "start" && "left-0",
+                          t.edge === "end" && "right-0",
+                          t.edge === "mid" && "-translate-x-1/2",
+                          !t.small && "max-sm:hidden"
                         )}
+                        style={t.edge === "mid" ? { left: `${t.pct}%` } : undefined}
                       >
-                        {t}
+                        {t.label}
                       </span>
                     ))}
-                    <span className="absolute right-0 top-0 text-label tabular-nums text-faint">
-                      {axisTicks[axisTicks.length - 1]}
-                    </span>
                   </div>
                   <span className="w-[86px] shrink-0" aria-hidden />
                 </div>
@@ -479,31 +496,33 @@ export default function AnalysisPage() {
             <div className="shrink-0 border-t border-rule xl:w-[452px] xl:border-t-0">
               <FigCaption>Tags behind the failed tries</FigCaption>
               {costTags.length ? (
-                costTags.map((t) => (
-                  <a
-                    key={t.tag}
-                    href={`https://codeforces.com/problemset?order=BY_RATING_ASC&tags=${encodeURIComponent(
-                      t.tag
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 border-b border-hair px-5 py-[15px] transition-colors hover:bg-rowhover"
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-body font-semibold text-foreground">
-                        {t.tag}
-                      </span>
-                      <span className="mt-[5px] block text-label text-faint">
-                        struggled in {t.problems.join(", ")} · {t.failures} of{" "}
-                        {problemSummaries.length} problems
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-alert">
-                      −{duration(t.seconds)}
-                      <ArrowRight className="h-[11px] w-[11px]" />
-                    </span>
-                  </a>
-                ))
+                <Table label="Tags behind the failed tries">
+                  {costTags.map((t) => (
+                    <Row key={t.tag}>
+                      <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-[15px]">
+                        <span className="min-w-0">
+                          <RowLink
+                            external
+                            href={`https://codeforces.com/problemset?order=BY_RATING_ASC&tags=${encodeURIComponent(
+                              t.tag
+                            )}`}
+                            className="block text-body font-semibold text-foreground"
+                          >
+                            {t.tag}
+                          </RowLink>
+                          <span className="mt-[5px] block text-label text-faint">
+                            struggled in {t.problems.join(", ")} · {t.failures} of{" "}
+                            {problemSummaries.length} problems
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-alert">
+                          −{duration(t.seconds)}
+                          <ArrowRight aria-hidden className="h-[11px] w-[11px]" />
+                        </span>
+                      </div>
+                    </Row>
+                  ))}
+                </Table>
               ) : (
                 <Notice>Clean contest — no tag gave you trouble.</Notice>
               )}
@@ -511,7 +530,7 @@ export default function AnalysisPage() {
               {totalWasted > 0 && failedTagShare ? (
                 <div className="border-l-2 border-red-500 bg-flag-wash py-4 pl-[18px] pr-5 text-meta leading-[1.7] text-muted-foreground">
                   <b className="text-foreground">{duration(totalWasted)}</b> went to failed
-                  tries, {Math.round((totalWasted / contestLength) * 100)}% of the round.{" "}
+                  tries, {totalWasted / contestLength < 0.01 ? "under 1" : Math.round((totalWasted / contestLength) * 100)}% of the round.{" "}
                   {failedTagShare.count === failedTagShare.of ? (
                     <>
                       All of it was on <b className="text-foreground">{failedTagShare.tag}</b>.
