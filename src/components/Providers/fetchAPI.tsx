@@ -69,30 +69,29 @@ export const useStore = create(
       // A part stays marked failed until its retry lands, so pages keep showing
       // the failure (with "Trying again…") rather than an empty state.
       set({ retrying: true });
-      try {
-        await Promise.all(
-          failed.map(async (key) => {
-            try {
-              const result = await partRequest(key, username, true);
-              if (!current()) return;
-              // Read the failures afresh: the load that is still running may
-              // have recorded another one since this retry started.
-              const remaining: PartError = { ...get().partError };
-              delete remaining[key];
-              set({ [PART_DATA[key]]: result.data, partError: remaining });
-            } catch (error) {
-              console.error(`Failed to fetch ${key}:`, error);
-            }
-          })
-        );
-      } finally {
-        // A new load has already reset these for its own handle.
-        if (current()) {
-          retryInFlight = false;
-          set({ retrying: false });
-        }
+      await Promise.all(
+        failed.map(async (key) => {
+          try {
+            const result = await partRequest(key, username, true);
+            if (!current()) return;
+            // Read the failures afresh: the load that is still running may
+            // have recorded another one since this retry started.
+            const remaining: PartError = { ...get().partError };
+            delete remaining[key];
+            set({ [PART_DATA[key]]: result.data, partError: remaining });
+          } catch (error) {
+            console.error(`Failed to fetch ${key}:`, error);
+          }
+        })
+      );
+      // A newer load (or its failure) has already reset the flags.
+      if (!current()) return;
+      retryInFlight = false;
+      set({ retrying: false });
+      // The shared contest list says nothing about how fresh the handle's data is.
+      if (!Object.keys(get().partError).length && failed.some((key) => key !== "contests")) {
+        set({ fetchedAt: Date.now() });
       }
-      if (current() && !Object.keys(get().partError).length) set({ fetchedAt: Date.now() });
     },
     /** A retry of failed parts is running. */
     retrying: false,
@@ -203,7 +202,9 @@ export const useStore = create(
       } catch (error) {
         if (!current()) return;
         // End this run, so a slower answer from it cannot replace the error.
+        // That also ends any retry, which can no longer clear its own flags.
         latestRun++;
+        retryInFlight = false;
         console.error("Failed to fetch data:", error);
         // Codeforces answers a bad handle with 400 and a `comment` naming it.
         // Anything else — offline, DNS, a Codeforces outage, a 5xx — is not the
@@ -215,6 +216,7 @@ export const useStore = create(
         countMetric(badHandle ? "fetch:invalid-handle" : "fetch:unreachable");
         set({
           isLoading: false,
+          retrying: false,
           userInfoData: badHandle ? "Username is not Valid" : "Codeforces is unreachable",
         });
       }
