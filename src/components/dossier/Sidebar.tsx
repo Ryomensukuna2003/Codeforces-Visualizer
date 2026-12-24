@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRightLeft } from "lucide-react";
-import { ModeToggle } from "@/components/ui/toggle";
+import { ModeToggle, ThemeRow } from "@/components/ui/toggle";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 import { NAV } from "@/lib/dossier";
@@ -27,6 +28,28 @@ export function DossierSidebar() {
   };
   const { userInfoData } = useStore() as unknown as { userInfoData: any };
   const rating = userInfoData?.result?.[0]?.rating;
+  const navRef = useRef<HTMLElement>(null);
+  const [moreRight, setMoreRight] = useState(false);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const sync = () =>
+      setMoreRight(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4);
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      const link = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (link) {
+        nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+      }
+    }
+    sync();
+    nav.addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", sync);
+    return () => {
+      nav.removeEventListener("scroll", sync);
+      window.removeEventListener("resize", sync);
+    };
+  }, [pathname]);
 
   return (
     <div className="relative flex min-h-full w-full flex-col bg-card md:w-[196px]">
@@ -68,7 +91,7 @@ export function DossierSidebar() {
         <button
           type="button"
           onClick={() => setUsernamePopupisopen(true)}
-          className="flex min-w-0 items-center gap-2 px-3 text-left transition-colors hover:bg-rowhover md:hidden"
+          className="flex min-h-[44px] min-w-0 items-center gap-2 px-3 text-left transition-colors hover:bg-rowhover md:hidden"
         >
           <span className="truncate text-meta text-foreground">
             {username || "set a handle"}
@@ -109,7 +132,12 @@ export function DossierSidebar() {
         </div>
       </button>
 
-      <nav aria-label="Sections" className="flex flex-row overflow-x-auto md:flex-col md:overflow-visible">
+      <div className="relative">
+      <nav
+        ref={navRef}
+        aria-label="Sections"
+        className="flex flex-row overflow-x-auto max-md:pr-9 md:flex-col md:overflow-visible"
+      >
         {NAV.map((item) => {
           const active =
             item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -119,7 +147,7 @@ export function DossierSidebar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors md:px-[18px]",
+                "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:px-[18px]",
                 "border-l-2 hover:bg-rowhover hover:text-foreground",
                 active
                   ? "border-l-red-500 bg-rowhover text-foreground"
@@ -131,9 +159,34 @@ export function DossierSidebar() {
             </Link>
           );
         })}
+        <Link
+          href="/compare"
+          aria-current={pathname.startsWith("/compare") ? "page" : undefined}
+          className={cn(
+            "flex shrink-0 items-baseline gap-2.5 border-b border-hair px-4 py-3 transition-colors max-md:min-h-[44px] max-md:items-center md:hidden",
+            "border-l-2 hover:bg-rowhover hover:text-foreground",
+            pathname.startsWith("/compare")
+              ? "border-l-red-500 bg-rowhover text-foreground"
+              : "border-l-transparent text-muted-foreground"
+          )}
+        >
+          <span className="whitespace-nowrap text-meta">Compare</span>
+        </Link>
       </nav>
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-y-0 right-0 flex w-9 items-center justify-center border-l border-rule bg-card text-meta text-muted-foreground md:hidden",
+          moreRight ? "opacity-100" : "opacity-0"
+        )}
+      >
+        ›
+      </span>
+      </div>
 
       <div className="hidden min-h-5 flex-1 md:block" />
+
+      <ThemeRow className="max-md:hidden" />
 
       <Link
         href="/compare"
