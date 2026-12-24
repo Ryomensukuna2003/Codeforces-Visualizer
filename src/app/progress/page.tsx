@@ -13,10 +13,12 @@ import {
   StatStrip,
   type Stat,
   PartFailed,
+  DataFailed,
 } from "@/components/dossier/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
-import { eyebrowFor, group, loadFailureText, longDate, shortDate, signed } from "@/lib/dossier";
+import { eyebrowFor, group, longDate, shortDate, signed } from "@/lib/dossier";
 import {
+  aboveNote,
   byRating,
   changeOf,
   firstSolves,
@@ -24,6 +26,7 @@ import {
   streaks,
   thenAndNow,
   weekCounts,
+  windowStart,
   windowStats,
   yearly,
   type HistoryRow,
@@ -33,9 +36,10 @@ import {
 } from "@/lib/progress";
 import { cn, reachFloor } from "@/lib/utils";
 
-const DAY_SEC = 86_400;
 const WINDOW_DAYS = { "30 days": 30, "90 days": 90, "1 year": 365 } as const;
 type FixedWindow = keyof typeof WINDOW_DAYS;
+const BASELINE_TAB = "Last visit";
+const WINDOW_TABS = [BASELINE_TAB, "30 days", "90 days", "1 year"] as const;
 
 const GRANULARITY = ["12 months", "By year"] as const;
 type Granularity = (typeof GRANULARITY)[number];
@@ -60,8 +64,11 @@ const monthName = (p: Period) =>
 
 const periodLabel = (p: Period) => (p.month === null ? String(p.year) : `${monthName(p)} ${p.year}`);
 
-const STRIP_LABELS = ["Rating", "Solved", "Hardest", "Submissions", "Contests", "Active days"];
-const RHYTHM_LABELS = ["This week", "Current streak", "Longest streak", "Accepted days"];
+const STRIP_LABELS = ["Rating", "New solves", "Hardest", "Submissions", "Contests", "Active days"];
+const RHYTHM_LABELS = ["This week", "Current streak", "Longest streak", "Streak days"];
+const MONTH_SECTION_MIN = "min-h-[820px]";
+const RATING_SECTION_MIN = "min-h-[560px]";
+const RHYTHM_ASIDE = "a streak day has at least one accepted submission";
 
 function skeletonItems(labels: string[]): Stat[] {
   return labels.map((label) => ({
@@ -91,12 +98,58 @@ const cell = (v: unknown, percent?: boolean) =>
 
 type RecordState = { handle: string; failed: boolean; rows: HistoryRow[] };
 
+function WindowTabs({
+  value,
+  onChange,
+  ready,
+  hasBaseline,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  ready: boolean;
+  hasBaseline: boolean;
+}) {
+  return (
+    <div className="flex border border-field">
+      {WINDOW_TABS.map((opt, i) => {
+        const isBaseline = opt === BASELINE_TAB;
+        const disabled = !ready || (isBaseline && !hasBaseline);
+        return (
+          <button
+            key={opt}
+            type="button"
+            disabled={disabled}
+            title={isBaseline && ready && !hasBaseline ? "Available after your first visit is recorded." : undefined}
+            onClick={() => onChange(opt)}
+            aria-pressed={opt === value}
+            className={cn(
+              "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]",
+              isBaseline && "min-w-[11ch]",
+              i > 0 && "border-l border-field",
+              disabled
+                ? "cursor-not-allowed text-faint"
+                : opt === value
+                  ? "bg-foreground font-medium text-background"
+                  : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
+            )}
+          >
+            {opt}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const TH_CLASS = "px-2 py-2.5 text-right text-label font-medium uppercase text-faint first:pl-5 first:text-left last:pr-5";
 const TD_CLASS = "px-2 py-3 text-right font-mono text-meta tabular-nums first:pl-5 first:text-left last:pr-5";
 
 export default function ProgressPage() {
   const { username } = useUsernameStore() as unknown as { username: string };
-  const { userInfoData, allSubmissionsData, allRating, partError } = useStore() as any;
+  const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
+    setUsernamePopupisopen: (isOpen: boolean) => void;
+  };
+  const { userInfoData, allSubmissionsData, allRating, partError, retry } = useStore() as any;
   const baseline = useVisitBaseline(username || undefined);
 
   const [nowSec, setNowSec] = useState<number | null>(null);
@@ -113,8 +166,9 @@ export default function ProgressPage() {
   const rawSubs = allSubmissionsData?.result;
   const ready = hasHandle && !storeFailed && profileMatches && Array.isArray(rawSubs);
   const loading = hasHandle && !storeFailed && !ready;
-  const rated = typeof profile?.rating === "number";
-  const pivot = reachFloor(rated ? profile.rating : 0);
+  const isRated = typeof profile?.rating === "number";
+  const pivot = reachFloor(isRated ? profile.rating : 0);
+  const ratingFailed = Boolean(partError?.rating) && !allRating;
   const canonical: string | null = ready ? profile.handle : null;
 
   const subs = useMemo<ProgressSubmission[]>(() => (ready ? rawSubs : []), [ready, rawSubs]);
@@ -128,18 +182,14 @@ export default function ProgressPage() {
   const full = ready && mounted;
 
   const baselineSec = baseline.baselineSec;
-  const windowOptions = useMemo(() => {
-    const first =
-      baselineSec === null ? [] : [baseline.source === "snapshot" ? `Since ${utcDate(baselineSec)}` : "Last visit"];
-    return [...first, "30 days", "90 days", "1 year"];
-  }, [baselineSec, baseline.source]);
-  const selected = windowChoice && windowOptions.includes(windowChoice) ? windowChoice : windowOptions[0];
-  const isBaselineWindow = baselineSec !== null && selected === windowOptions[0];
+  const baselineReady = baseline.status === "ready" && baselineSec !== null;
+  const selected = windowChoice === BASELINE_TAB && !baselineReady ? "30 days" : (windowChoice ?? "30 days");
+  const isBaselineWindow = baselineReady && selected === BASELINE_TAB;
 
   const windowFrom = useMemo(() => {
     if (nowSec === null) return 0;
     if (isBaselineWindow) return baselineSec as number;
-    return nowSec - WINDOW_DAYS[selected as FixedWindow] * DAY_SEC;
+    return windowStart(nowSec, WINDOW_DAYS[selected as FixedWindow]);
   }, [nowSec, isBaselineWindow, baselineSec, selected]);
 
   const windowCaption = isBaselineWindow
@@ -155,8 +205,18 @@ export default function ProgressPage() {
 
   const rhythm = useMemo(() => {
     if (!full) return null;
-    return { week: weekCounts(solves, nowSec as number), streak: streaks(subs, nowSec as number) };
-  }, [full, solves, subs, nowSec]);
+    const accepted = new Set<string>();
+    for (const s of subs) {
+      if (s.verdict === "OK" && s.creationTimeSeconds >= windowFrom && s.creationTimeSeconds <= (nowSec as number)) {
+        accepted.add(new Date(s.creationTimeSeconds * 1000).toDateString());
+      }
+    }
+    return {
+      week: weekCounts(solves, nowSec as number),
+      streak: streaks(subs, nowSec as number),
+      streakDays: accepted.size,
+    };
+  }, [full, solves, subs, nowSec, windowFrom]);
 
   const monthRows = useMemo(
     () => (full ? monthly(solves, subs, pivot, nowSec as number) : []),
@@ -210,14 +270,22 @@ export default function ProgressPage() {
     countMetric("progress:opened");
   }, [full]);
 
+  const submissionsFailed = Boolean(partError?.status) && !rawSubs;
+  const showTabs = hasHandle && !storeFailed && !submissionsFailed;
+
   const header = (
     <PageHeader
       eyebrow={eyebrowFor("/progress")}
       title="Progress"
       intro="How a Codeforces handle changes over time. Problems solved in each month and how many were above the current rating, the solved count at every problem rating, practice streaks, and what changed since the last visit."
       actions={
-        full && baseline.status === "ready" ? (
-          <BoxTabs options={windowOptions} value={selected} onChange={setWindowChoice} />
+        showTabs ? (
+          <WindowTabs
+            value={selected}
+            onChange={setWindowChoice}
+            ready={full && baseline.status === "ready"}
+            hasBaseline={baselineReady}
+          />
         ) : null
       }
     />
@@ -236,17 +304,22 @@ export default function ProgressPage() {
     return (
       <>
         {header}
-        <Notice>{loadFailureText(userInfoData)}</Notice>
+        <DataFailed
+          error={userInfoData}
+          handle={username}
+          onRetry={retry}
+          onChangeHandle={() => setUsernamePopupisopen(true)}
+        />
       </>
     );
   }
 
-  if (partError?.status && !rawSubs) {
+  if (submissionsFailed) {
     return (
       <>
         {header}
         <Notice>
-          <PartFailed text="Submissions did not load." />
+          <PartFailed text="Submissions did not load." className="flex flex-col items-start gap-3" />
         </Notice>
       </>
     );
@@ -256,13 +329,23 @@ export default function ProgressPage() {
     return (
       <>
         {header}
-        <FigCaption><Skeleton className="h-3 w-40" /></FigCaption>
+        <FigCaption>
+          <Skeleton className="h-3 w-40" />
+        </FigCaption>
         <StatStrip items={skeletonItems(STRIP_LABELS)} />
-        <FigCaption>Practice rhythm</FigCaption>
+        <FigCaption aside={RHYTHM_ASIDE}>Practice rhythm</FigCaption>
         <StatStrip items={skeletonItems(RHYTHM_LABELS)} />
         <FigCaption>Solved per month</FigCaption>
-        <Skeleton className="mx-5 my-4 h-[216px]" />
-        {loading ? <Notice>Reading Codeforces…</Notice> : null}
+        <Skeleton className={cn("mx-5 my-4", MONTH_SECTION_MIN)} />
+        <FigCaption>Solved by rating</FigCaption>
+        <Skeleton className={cn("mx-5 my-4", RATING_SECTION_MIN)} />
+        <FigCaption>Recorded here</FigCaption>
+        <Skeleton className="h-[120px]" />
+        {loading ? (
+          <p role="status" className="sr-only">
+            Reading Codeforces…
+          </p>
+        ) : null}
       </>
     );
   }
@@ -271,25 +354,30 @@ export default function ProgressPage() {
     {
       label: "Rating",
       value:
-        win.ratingDelta === null || win.ratingFirstOnly
+        ratingFailed || win.ratingDelta === null || win.ratingFirstOnly
           ? "—"
           : signed(win.ratingDelta),
-      note:
-        win.ratingDelta === null
+      note: ratingFailed
+        ? "did not load"
+        : win.ratingDelta === null
           ? "no rated contest"
           : win.ratingFirstOnly
             ? "first rated contest"
             : `${win.ratingFrom} → ${win.ratingTo}`,
     },
     {
-      label: "Solved",
+      label: "New solves",
       value: win.solved > 0 ? `+${group(win.solved)}` : "0",
-      note: win.solved > 0 ? `${group(win.solvedAbove)} above ${pivot}` : "nothing new",
+      note: aboveNote(win.solved, win.rated, win.solvedAbove, pivot),
     },
     {
       label: "Hardest",
       value: win.hardest?.rating ?? "—",
-      note: win.hardest ? `${win.hardest.contestId ?? ""}${win.hardest.index ?? ""}` : "no rated solve",
+      note: win.hardest
+        ? `${win.hardest.contestId ?? ""}${win.hardest.index ?? ""}`
+        : win.solved > 0 && win.rated === 0
+          ? "ratings not published yet"
+          : "no rated solve",
     },
     {
       label: "Submissions",
@@ -301,16 +389,21 @@ export default function ProgressPage() {
       value: win.contests.length,
       note: win.bestRank === null ? "none" : `best rank ${group(win.bestRank)}`,
     },
-    { label: "Active days", value: win.activeDays, note: `of ${win.windowDays}` },
+    { label: "Active days", value: win.activeDays, note: `of ${win.windowDays} · any submission` },
   ];
 
-  const { week, streak } = rhythm;
+  const { week, streak, streakDays } = rhythm;
   const rhythmItems: Stat[] = [
     { label: "This week", value: week.thisWeek, note: `last week ${week.lastWeek}` },
     {
       label: "Current streak",
       value: days(streak.current),
-      note: streak.current === 0 ? undefined : streak.currentEndsToday ? "counted to today" : "counted to yesterday",
+      note:
+        streak.current > 0 && streak.currentStartDay !== null
+          ? `since ${shortDate(streak.currentStartDay)}`
+          : streak.lastSolveDay !== null
+            ? `last solve ${shortDate(streak.lastSolveDay)}`
+            : "no solve yet",
     },
     {
       label: "Longest streak",
@@ -318,10 +411,10 @@ export default function ProgressPage() {
       note: streak.longestRunning
         ? "running now"
         : streak.longestEndSec === null
-          ? undefined
+          ? "no solve yet"
           : `ended ${shortDate(streak.longestEndSec)}`,
     },
-    { label: "Accepted days", value: streak.days30, note: "of 30" },
+    { label: "Streak days", value: streakDays, note: `of ${win.windowDays}` },
   ];
 
   const noSubmissions = subs.length === 0;
@@ -346,7 +439,13 @@ export default function ProgressPage() {
         </>
       )}
 
-      <FigCaption aside="a streak day has at least one accepted submission">Practice rhythm</FigCaption>
+      {ratingFailed ? (
+        <Notice>
+          <PartFailed text="Rating history did not load." className="flex flex-col items-start gap-3" />
+        </Notice>
+      ) : null}
+
+      <FigCaption aside={RHYTHM_ASIDE}>Practice rhythm</FigCaption>
       <StatStrip items={rhythmItems} />
 
       {noSubmissions ? (
@@ -387,13 +486,13 @@ export default function ProgressPage() {
                   );
                 })}
               </div>
-              <p className="mt-3 text-label text-faint">
+              <p className="mt-3 text-label leading-[1.45] text-faint">
                 Top segment: above {pivot}. Middle: {pivot} or below. Bottom: no rating.
               </p>
               {yearsHidden > YEAR_CAP ? (
-                <p className="mt-1 text-label text-faint">Earlier years are in the table below.</p>
+                <p className="mt-1 text-label leading-[1.45] text-faint">Earlier years are in the table below.</p>
               ) : yearsHidden > MONTH_CAP_SM ? (
-                <p className="mt-1 text-label text-faint sm:hidden">Earlier years are in the table below.</p>
+                <p className="mt-1 text-label leading-[1.45] text-faint sm:hidden">Earlier years are in the table below.</p>
               ) : null}
             </div>
           </div>
@@ -425,7 +524,7 @@ export default function ProgressPage() {
                     {periodLabel(p)}
                   </th>
                   <td className={TD_CLASS}>{group(p.solved)}</td>
-                  <td className={TD_CLASS}>{group(p.above)}</td>
+                  <td className={TD_CLASS}>{p.solved > 0 && p.rated === 0 ? "—" : group(p.above)}</td>
                   <td className={TD_CLASS}>{p.hardest ?? "—"}</td>
                   <td className={cn(TD_CLASS, "max-sm:hidden")}>{group(p.submissions)}</td>
                   <td className={cn(TD_CLASS, "max-sm:hidden")}>{p.acRate === null ? "—" : `${p.acRate}%`}</td>
@@ -435,20 +534,33 @@ export default function ProgressPage() {
           </table>
 
           <div className="border-b border-rule">
-            <FigCaption aside={`${group(ratingRows.rated)} rated, ${group(ratingRows.unrated)} without a rating`}>
+            <FigCaption
+              aside={`${group(ratingRows.rated)} rated, ${group(ratingRows.unrated)} without a rating${
+                isRated ? " · the marked row is your rating" : ""
+              }`}
+            >
               Solved by rating
             </FigCaption>
             <ul>
               {ratingRows.rows.map((row) => {
                 const label = row.rating === null ? "no rating" : String(row.rating);
                 const width = ratingRows.max === 0 ? 0 : (row.count / ratingRows.max) * 100;
+                const mine = isRated && row.rating === pivot;
                 return (
                   <li
                     key={label}
-                    aria-label={`${label}: ${row.count} solved`}
-                    className="flex items-center gap-3 border-b border-hair px-5 py-2 last:border-b-0"
+                    aria-label={`${label}: ${row.count} solved${mine ? ", your rating" : ""}`}
+                    className={cn(
+                      "flex items-center gap-3 border-b border-l-2 border-b-hair py-2 pl-[18px] pr-5 last:border-b-0",
+                      mine ? "border-l-foreground" : "border-l-transparent"
+                    )}
                   >
-                    <span className="w-[72px] shrink-0 whitespace-nowrap font-mono text-meta tabular-nums text-muted-foreground">
+                    <span
+                      className={cn(
+                        "w-[72px] shrink-0 whitespace-nowrap font-mono text-meta tabular-nums",
+                        mine ? "font-bold text-foreground" : "text-muted-foreground"
+                      )}
+                    >
                       {label}
                     </span>
                     <div className="h-3 flex-1 bg-track">
@@ -463,9 +575,6 @@ export default function ProgressPage() {
                     <span className="w-[48px] shrink-0 text-right font-mono text-meta tabular-nums text-foreground">
                       {group(row.count)}
                     </span>
-                    {rated && row.rating === pivot ? (
-                      <span className="shrink-0 text-label text-faint">your rating</span>
-                    ) : null}
                   </li>
                 );
               })}
@@ -475,25 +584,27 @@ export default function ProgressPage() {
       )}
 
       <FigCaption
-        aside={recordNow && !recordNow.failed ? `${thenNow.n} ${thenNow.n === 1 ? "day" : "days"} on record` : undefined}
+        aside={
+          recordNow && !recordNow.failed && thenNow.n >= 1
+            ? `${thenNow.n} ${thenNow.n === 1 ? "day" : "days"} on record`
+            : undefined
+        }
       >
         Recorded here
       </FigCaption>
       {!recordNow ? (
         <Skeleton className="h-[120px]" />
       ) : recordNow.failed ? (
-        <p className="px-5 py-8 text-body text-muted-foreground">
-          The record did not load. Reload the page to try again.
-        </p>
+        <Notice>The record did not load. Reload the page to try again.</Notice>
       ) : thenNow.n === 0 ? (
-        <p className="px-5 py-8 text-body text-muted-foreground">
-          Nothing is recorded for this handle yet. Open the overview once and come back another day.
-        </p>
+        <Notice>
+          Nothing is recorded yet. Each visit stores one line for the day, so the first comparison appears tomorrow.
+        </Notice>
       ) : thenNow.dates < 2 ? (
-        <p className="px-5 py-8 text-body text-muted-foreground">
+        <Notice>
           Recorded on 1 day so far ({utcDate(Date.parse(String(thenNow.first?.capturedOn)) / 1000)}). Open the overview on
           another day and this table shows what moved.
-        </p>
+        </Notice>
       ) : (
         <table className="w-full border-b border-rule">
           <thead>
