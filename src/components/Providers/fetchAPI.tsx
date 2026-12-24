@@ -83,8 +83,10 @@ export const useStore = create(
           TTL.contests,
           force
         );
+        // The feed and the contest list are the same for every handle, so they
+        // are stored even when this run has ended or been replaced.
         getJson("https://codeforces.com/api/recentActions?maxCount=100", TTL.feed, force).then(
-          (recentBlogs) => current() && set({ recentBlogs }),
+          (recentBlogs) => set({ recentBlogs }),
           () => current() && set({ recentBlogs: null })
         );
 
@@ -99,7 +101,7 @@ export const useStore = create(
           });
         });
         submissions.then((s) => current() && set({ allSubmissionsData: s.data }), () => {});
-        contests.then((c) => current() && set({ contestData: c.data }), () => {});
+        contests.then((c) => set({ contestData: c.data }), () => {});
 
         const [info, subs, history] = await Promise.all([
           userInfo,

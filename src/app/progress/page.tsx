@@ -14,7 +14,7 @@ import {
   type Stat,
 } from "@/components/dossier/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
-import { eyebrowFor, group, longDate, shortDate, signed } from "@/lib/dossier";
+import { eyebrowFor, group, loadFailureText, longDate, shortDate, signed } from "@/lib/dossier";
 import {
   byRating,
   changeOf,
@@ -235,11 +235,7 @@ export default function ProgressPage() {
     return (
       <>
         {header}
-        <Notice>
-          {userInfoData === "Username is not Valid"
-            ? "Codeforces has no user by that name. Check the spelling, then try another handle from the sidebar."
-            : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute."}
-        </Notice>
+        <Notice>{loadFailureText(userInfoData)}</Notice>
       </>
     );
   }
@@ -263,13 +259,13 @@ export default function ProgressPage() {
     {
       label: "Rating",
       value:
-        win.ratingDelta === null || (win.ratingFirst && win.contests.length === 1)
+        win.ratingDelta === null || (win.ratingFirstOnly)
           ? "—"
           : signed(win.ratingDelta),
       note:
         win.ratingDelta === null
           ? "no rated contest"
-          : win.ratingFirst && win.contests.length === 1
+          : win.ratingFirstOnly
             ? "first rated contest"
             : `${win.ratingFrom} → ${win.ratingTo}`,
     },

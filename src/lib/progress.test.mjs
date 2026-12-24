@@ -134,7 +134,7 @@ const tl = (t) => t * 86400;
   assert.equal(w.ac, 7);
   assert.equal(w.acRate, 88);
   assert.equal(w.contests.length, 2);
-  assert.deepEqual([w.ratingFrom, w.ratingTo, w.ratingDelta, w.ratingFirst], [1500, 1530, 30, false]);
+  assert.deepEqual([w.ratingFrom, w.ratingTo, w.ratingDelta, w.ratingFirstOnly], [1500, 1530, 30, false]);
   assert.equal(w.bestRank, 7);
   assert.equal(w.activeDays, 4, "Dec 14, 20, 21 and 24");
   assert.equal(w.windowDays, 11, "Dec 14 to Dec 24, both included");
@@ -171,7 +171,7 @@ const tl = (t) => t * 86400;
 
   // First rated contest alone in the window.
   const first = windowStats([], [contest(now - 50, 0, 364)], now - 100, now, 800);
-  assert.deepEqual([first.ratingFrom, first.ratingTo, first.ratingDelta, first.ratingFirst], [364, 364, 0, true]);
+  assert.deepEqual([first.ratingFrom, first.ratingTo, first.ratingDelta, first.ratingFirstOnly], [364, 364, 0, true]);
 }
 
 // ---------- local days and daylight-saving time (zone: America/New_York)

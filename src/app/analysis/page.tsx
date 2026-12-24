@@ -9,7 +9,7 @@ import {
   StatStrip,
   TagChip,
 } from "@/components/dossier/primitives";
-import { clock, eyebrowFor, group, hourClock, longDate, signed, verdictShort } from "@/lib/dossier";
+import { clock, eyebrowFor, group, hourClock, loadFailureText, longDate, signed, verdictShort } from "@/lib/dossier";
 import { timeCostPerTag } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +50,7 @@ interface ProblemSummary {
 const FALLBACK_DURATION = 7200;
 
 export default function AnalysisPage() {
-  const { allRating, allSubmissionsData, contestData } = useStore() as any;
+  const { allRating, allSubmissionsData, contestData, userInfoData } = useStore() as any;
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
@@ -332,7 +332,9 @@ export default function AnalysisPage() {
         )}
       </div>
 
-      {!selectedContest ? (
+      {typeof userInfoData === "string" ? (
+        <Notice>{loadFailureText(userInfoData)}</Notice>
+      ) : !selectedContest ? (
         <Notice>Pick any rated contest above to see where the round went.</Notice>
       ) : !allSubmissionsData?.result ? (
         <Notice>Reading submissions…</Notice>

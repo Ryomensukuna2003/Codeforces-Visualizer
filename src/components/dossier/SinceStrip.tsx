@@ -97,7 +97,7 @@ export function SinceStrip({
     cells.push({ label: "Rating", value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
   } else if (stats.ratingDelta === null) {
     cells.push({ label: "Rating", value: "—", note: note("no rated contest") });
-  } else if (stats.ratingFirst && stats.contests.length === 1) {
+  } else if (stats.ratingFirstOnly) {
     cells.push({ label: "Rating", value: "—", note: note("first rated contest") });
   } else {
     cells.push({

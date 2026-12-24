@@ -216,3 +216,10 @@ export function eyebrowFor(href: string): string {
   const item = NAV.find((n) => n.href === href);
   return item ? `${item.num} — ${item.eyebrow}` : "";
 }
+
+/** What a page says when the store holds a failed load in place of data. */
+export function loadFailureText(error: string): string {
+  return error === "Username is not Valid"
+    ? "Codeforces has no user by that name. Check the spelling, then try another handle from the sidebar."
+    : "Codeforces did not answer. Nothing is wrong with your handle — try again in a minute.";
+}

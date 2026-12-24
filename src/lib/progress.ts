@@ -131,7 +131,8 @@ export type WindowStats = {
   ratingFrom: number | null;
   ratingTo: number | null;
   ratingDelta: number | null;
-  ratingFirst: boolean;
+  /** The only contest in the window is the first one: there is no "before". */
+  ratingFirstOnly: boolean;
   bestRank: number | null;
   activeDays: number;
   windowDays: number;
@@ -182,7 +183,7 @@ export function windowStats(
     ratingFrom: d ? d.from : null,
     ratingTo: d ? d.to : null,
     ratingDelta: d ? d.delta : null,
-    ratingFirst: d ? d.first : false,
+    ratingFirstOnly: !!d && d.first && d.count === 1,
     bestRank: ranks.length ? Math.min(...ranks) : null,
     activeDays: days.size,
     windowDays: Math.max(1, dayNumberOf(nowSec) - dayNumberOf(fromSec) + 1),

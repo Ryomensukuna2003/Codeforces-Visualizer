@@ -281,16 +281,21 @@ export function acRateSplit(allSubmissionsData: any, userRating: number) {
  * Rating movement over the trailing 30 days. Measured from the `oldRating` the
  * user carried into the first in-window contest, so a single contest still
  * yields a real delta. A first-ever rated contest has no rating to move from
- * (`oldRating` is 0), so on its own it counts as no movement.
+ * (`oldRating` is 0), so on its own it gives `null` too.
  *
- * `null` means "no rated contest in the window", which is a different fact from
- * a measured net zero. Returning 0 for both let the verdict tell someone who has
+ * `null` means "no movement to measure", which is a different fact from a
+ * measured net zero. Returning 0 for both let the verdict tell someone who has
  * not competed in a month that they are "flat over the last 30 days".
  */
 export function deltaLast30d(allRating: any): number | null {
-  const d = deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600);
-  return !d || (d.first && d.count === 1) ? null : d.delta;
+  return netDelta(last30(allRating));
 }
+
+const last30 = (allRating: any) =>
+  deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600);
+
+const netDelta = (d: ReturnType<typeof last30>) =>
+  !d || (d.first && d.count === 1) ? null : d.delta;
 
 export type TagRate = { tag: string; ac: number; attempts: number; rate: number };
 
@@ -487,9 +492,8 @@ export function buildVerdict(
   userRating: number
 ): VerdictPart[] {
   const split = acRateSplit(allSubmissionsData, userRating);
-  const d30 = deltaLast30d(allRating);
-  const ratedThisMonth =
-    deltaSince(ratingsOf(allRating), Math.floor(Date.now() / 1000) - 30 * 24 * 3600) !== null;
+  const recent = last30(allRating);
+  const d30 = netDelta(recent);
   const fail = dominantFailureTag(allSubmissionsData);
   const parts: VerdictPart[] = [];
 
@@ -500,10 +504,8 @@ export function buildVerdict(
   }
 
   if (d30 === null) {
-    // deltaLast30d is also null when the only contest in the window is the
-    // first one, which has no "before" to compare with.
     parts.push({
-      text: ratedThisMonth
+      text: recent
         ? "Your first rated contest was in the last 30 days. "
         : "No rated contest in the last 30 days. ",
     });
