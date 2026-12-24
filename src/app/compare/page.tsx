@@ -173,7 +173,7 @@ export default function ComparePage() {
       setYou(ya);
       setRival(rb);
       const latest = sharedContests(ya.rating, rb.rating).at(-1);
-      setOpenId(latest ? latest.contestId : null);
+      setOpenId(latest && window.matchMedia("(min-width: 768px)").matches ? latest.contestId : null);
       writeCompareUrl(a, b, username);
       countMetric("compare:completed");
     } catch (error) {
@@ -296,12 +296,19 @@ export default function ComparePage() {
     setOpenId((id) => (id !== null && contestRows.some((c) => c.contestId === id) ? id : null));
   }, [contestRows]);
 
-  const needsList = openId !== null && !contestData?.result;
+  const storeList: any[] | null = Array.isArray(contestData?.result) ? contestData.result : null;
+  const needsList = openId !== null && !storeList;
   useEffect(() => {
     if (!needsList || listed.state !== "idle") return;
     setListed({ state: "pending", data: [] });
     cachedGet("https://codeforces.com/api/contest.list?gym=false", TTL.contests)
-      .then((r) => setListed({ state: "ok", data: r.data?.result ?? [] }))
+      .then((r) =>
+        setListed(
+          Array.isArray(r.data?.result)
+            ? { state: "ok", data: r.data.result }
+            : { state: "failed", data: [] }
+        )
+      )
       .catch(() => setListed({ state: "failed", data: [] }));
   }, [needsList, listed.state]);
 
@@ -315,7 +322,7 @@ export default function ComparePage() {
   );
   const openLength = useMemo(() => {
     if (!openContest || !openTimeline) return { duration: null as number | null, known: false };
-    const list: any[] | null = contestData?.result ?? (listed.state === "ok" ? listed.data : null);
+    const list: any[] | null = storeList ?? (listed.state === "ok" ? listed.data : null);
     if (list) {
       const seconds = list.find((c) => c?.id === openContest.contestId)?.durationSeconds;
       return {
@@ -325,7 +332,7 @@ export default function ComparePage() {
     }
     if (listed.state === "failed") return { duration: timelineDuration(undefined, openTimeline.lastAt), known: false };
     return { duration: null as number | null, known: false };
-  }, [openContest, openTimeline, contestData, listed]);
+  }, [openContest, openTimeline, storeList, listed]);
 
   const toggleTimeline = (id: number) => {
     if (openId === id) {
@@ -587,7 +594,7 @@ export default function ComparePage() {
                   <TH first className="max-sm:hidden">Contest</TH>
                   <TH className="w-[96px] max-sm:hidden">{youLabel}</TH>
                   <TH className="w-[96px] max-sm:hidden">{themLabel}</TH>
-                  <TH className="w-[160px] max-sm:hidden">Margin</TH>
+                  <TH className="w-[64px] max-sm:hidden lg:w-[160px]">Margin</TH>
                   <TH className="w-[104px] max-sm:hidden">
                     <span className="sr-only">Timeline</span>
                   </TH>
@@ -665,7 +672,9 @@ export default function ComparePage() {
               />
             </FilterCell>
             <FilterCell stacked>
-              <span className="text-faint">newest of their solves first</span>
+              <span className="text-faint">
+                {mine ? "newest of their solves first" : `newest solves by ${profiles.rival?.handle} first`}
+              </span>
             </FilterCell>
           </div>
 
@@ -785,8 +794,8 @@ function ContestRow({
         <span className="mr-1 font-sans text-label font-normal text-faint sm:hidden">{rival}</span>#
         {group(c.rivalRank)}
       </TD>
-      <TD className="gap-3 max-sm:px-0 sm:w-[160px]">
-        <div className="relative hidden h-1.5 flex-1 bg-track sm:block">
+      <TD className="gap-3 max-sm:px-0 sm:w-[64px] lg:w-[160px]">
+        <div className="relative hidden h-1.5 flex-1 bg-track lg:block">
           {!drawn ? (
             <div
               className={cn("absolute inset-y-0", won ? "bg-foreground" : "bg-red-500")}
