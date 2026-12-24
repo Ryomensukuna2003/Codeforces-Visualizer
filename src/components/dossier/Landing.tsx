@@ -58,7 +58,7 @@ export function Landing() {
         Codeforces dossier
       </Label>
 
-      <h1 className="max-w-[18ch] font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance] sm:text-display">
+      <h1 className="max-w-[18ch] font-display text-title font-bold text-foreground max-sm:leading-[1.12] [text-wrap:balance] sm:text-display">
         Read your Codeforces record.
       </h1>
 
