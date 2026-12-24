@@ -133,7 +133,7 @@ export function SinceStrip({
         stats.hardest?.rating !== undefined
           ? `${stats.hardest.contestId ?? ""}${stats.hardest.index ?? ""}`
           : stats.solved > 0 && stats.rated === 0
-          ? "ratings not published yet"
+          ? aboveNote(stats.solved, stats.rated, stats.solvedAbove, pivot)
           : "no rated solve"
       ),
     });
