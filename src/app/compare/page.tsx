@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import * as React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
@@ -29,6 +28,9 @@ import {
   PageHeader,
   Pagination,
   Row,
+  RowLink,
+  DataFailed,
+  actionButton,
   RatingRange,
   StatStrip,
   TD,
@@ -36,7 +38,6 @@ import {
   THead,
   Table,
   TagList,
-  rowClass,
 } from "@/components/dossier/primitives";
 import { group, longDate, ratingText, shortDate, signed } from "@/lib/dossier";
 
@@ -66,10 +67,7 @@ async function loadHandle(handle: string): Promise<Payloads> {
   return { info: info.data, subs: subs.data, rating: rating.data };
 }
 
-const actionButton =
-  "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
-
-type Problem = { text: string; retry: boolean };
+type Problem = { text: string; kind: "input" | "bad" | "net" };
 
 function idleText(a: string, b: string): string {
   if (!a && !b) return "Enter two handles.";
@@ -133,13 +131,13 @@ export default function ComparePage() {
     setProblem(null);
 
     if (!a || !b) {
-      setProblem({ text: idleText(a, b), retry: false });
+      setProblem({ text: idleText(a, b), kind: "input" });
       return;
     }
     // Case-insensitive: the old check let `Yzm007` against `yzm007` through and
     // rendered a perfect tie in every cell.
     if (a.toLowerCase() === b.toLowerCase()) {
-      setProblem({ text: "Enter two different handles.", retry: false });
+      setProblem({ text: "Enter two different handles.", kind: "input" });
       return;
     }
 
@@ -165,7 +163,7 @@ export default function ComparePage() {
         text: badHandle
           ? `Codeforces has no user named ${who}. Check the spelling.`
           : `Codeforces did not answer for ${who}. Try again in a minute.`,
-        retry: true,
+        kind: badHandle ? "bad" : "net",
       });
     } finally {
       setisfetching(false);
@@ -225,6 +223,17 @@ export default function ComparePage() {
   );
 
   const gapPeak = useMemo(() => Math.max(1, ...gaps.map((g) => Math.abs(g.gap))), [gaps]);
+
+  const gapLabel = useMemo(() => {
+    if (!gaps.length) return "";
+    const hi = Math.max(...gaps.map((g) => g.gap));
+    const lo = Math.min(...gaps.map((g) => g.gap));
+    const parts = [`Rating gap after each of ${gaps.length} contests.`];
+    if (hi > 0) parts.push(`Largest lead ${signed(hi)},`);
+    if (lo < 0) parts.push(`${hi > 0 ? "largest" : "Largest"} deficit ${signed(lo)},`);
+    parts.push(`${hi > 0 || lo < 0 ? "today" : "Today"} ${signed(gaps[gaps.length - 1].gap)}.`);
+    return parts.join(" ");
+  }, [gaps]);
 
   const solved = useMemo(
     () => ({
@@ -370,19 +379,17 @@ export default function ComparePage() {
       </div>
 
       {!loaded ? (
-        problem ? (
+        problem && problem.kind !== "input" ? (
+          <DataFailed
+            error={problem.kind === "bad" ? "Username is not Valid" : "network"}
+            handle=""
+            text={problem.text}
+            onRetry={compare}
+            onChangeHandle={() => document.getElementById("user2")?.focus()}
+          />
+        ) : problem ? (
           <div role="alert">
-            <Notice
-              action={
-                problem.retry ? (
-                  <button type="button" onClick={compare} className={actionButton}>
-                    Try again
-                  </button>
-                ) : undefined
-              }
-            >
-              {problem.text}
-            </Notice>
+            <Notice>{problem.text}</Notice>
           </div>
         ) : (
           <Notice>
@@ -453,11 +460,7 @@ export default function ComparePage() {
               </FigCaption>
               <div
                 role="img"
-                aria-label={`Rating gap after each of ${gaps.length} contests. Largest lead ${signed(
-                  Math.max(...gaps.map((g) => g.gap))
-                )}, largest deficit ${signed(Math.min(...gaps.map((g) => g.gap)))}, today ${signed(
-                  gaps[gaps.length - 1].gap
-                )}.`}
+                aria-label={gapLabel}
                 className="relative"
               >
                 <DeltaRow
@@ -569,22 +572,20 @@ export default function ComparePage() {
                 <TH className="hidden w-[110px] sm:flex">They solved</TH>
               </THead>
               {visible.map((p) => (
-                <Link
-                  key={p.key}
-                  href={
-                    p.contestId && p.index
-                      ? `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`
-                      : "https://codeforces.com/problemset"
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={rowClass}
-                >
+                <Row key={p.key}>
                   <TD first className="gap-3 py-3">
-                    <span className="min-w-0 flex-1 truncate text-body text-foreground">
+                    <RowLink
+                      external
+                      href={
+                        p.contestId && p.index
+                          ? `https://codeforces.com/problemset/problem/${p.contestId}/${p.index}`
+                          : "https://codeforces.com/problemset"
+                      }
+                      className="min-w-0 flex-1 truncate text-body text-foreground"
+                    >
                       {p.contestId}
                       {p.index}. {p.name}
-                    </span>
+                    </RowLink>
                     <TagList tags={p.tags} className="max-sm:hidden" />
                   </TD>
                   <TD className={cn("w-[56px] font-mono tabular-nums", ratingText(p.rating))}>
@@ -593,7 +594,7 @@ export default function ComparePage() {
                   <TD className="hidden w-[110px] font-mono text-meta tabular-nums text-faint sm:flex">
                     {p.solvedAt ? shortDate(p.solvedAt) : "—"}
                   </TD>
-                </Link>
+                </Row>
               ))}
               </Table>
               <Pagination page={page} totalPages={totalPages} onPage={setPage} />
@@ -620,12 +621,8 @@ function ContestRow({ c }: { c: SharedContest }) {
   const width = Math.min(1, Math.log10(c.margin) / 4) * 50;
 
   return (
-    <Link
-      href={`https://codeforces.com/contest/${c.contestId}`}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Row
       className={cn(
-        rowClass,
         "max-sm:grid max-sm:grid-cols-[1fr_auto_auto_auto] max-sm:gap-x-3 max-sm:px-5 max-sm:py-3",
         !won && !drawn && "bg-flag"
       )}
@@ -634,9 +631,15 @@ function ContestRow({ c }: { c: SharedContest }) {
         first
         className="min-w-0 flex-col items-start justify-center py-3 max-sm:col-span-4 max-sm:px-0 max-sm:py-0"
       >
-        <span className="w-full text-body text-foreground max-sm:line-clamp-2 max-sm:whitespace-normal sm:truncate">
+        <a
+          href={`https://codeforces.com/contest/${c.contestId}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative z-10 w-full text-body text-foreground hover:underline max-sm:line-clamp-2 max-sm:whitespace-normal sm:truncate"
+        >
           {c.contestName}
-        </span>
+          <span className="sr-only">, opens Codeforces</span>
+        </a>
         <span className="mt-[5px] text-label text-faint max-sm:hidden">
           {longDate(c.ratingUpdateTimeSeconds)}
         </span>
@@ -680,7 +683,7 @@ function ContestRow({ c }: { c: SharedContest }) {
           {drawn ? "tie" : `${c.margin < 10 ? c.margin.toFixed(1) : Math.round(c.margin)}×`}
         </span>
       </TD>
-    </Link>
+    </Row>
   );
 }
 
