@@ -406,12 +406,12 @@ const tl = (t) => t * 86400;
   assert.equal(w0.solved, 2);
   assert.equal(w0.rated, 0);
   assert.equal(w0.hardest, null);
-  assert.equal(aboveNote(w0.solved, w0.rated, w0.solvedAbove, 1200), "ratings not published yet", "rule 1");
+  assert.equal(aboveNote(w0.solved, w0.rated, w0.solvedAbove, 1200), "unrated problems only", "rule 1");
 
   const mixed = [...fresh, sub(at(2026, 12, 22), "R1", 1500), sub(at(2026, 12, 23), "R2", 1000)];
   const w1 = windowStats(mixed, [], from, now, 1200);
   assert.equal(w1.rated, 2);
-  assert.equal(aboveNote(w1.solved, w1.rated, w1.solvedAbove, 1200), "1 above 1200 · 2 not rated yet", "rule 2");
+  assert.equal(aboveNote(w1.solved, w1.rated, w1.solvedAbove, 1200), "1 above 1200 · 2 unrated", "rule 2");
 
   const all = windowStats(mixed.slice(2), [], from, now, 1200);
   assert.equal(aboveNote(all.solved, all.rated, all.solvedAbove, 1200), "1 above 1200", "rule 3");

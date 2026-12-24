@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useStore } from "@/components/Providers/fetchAPI";
+import { useUsernameStore } from "@/components/Providers/contextProvider";
 import {
+  DataFailed,
+  EmptyOrLoading,
   FigCaption,
   Notice,
+  PageHeader,
   StatStrip,
   TagChip,
   PartFailed,
 } from "@/components/dossier/primitives";
-import { clock, eyebrowFor, group, hourClock, loadFailureText, longDate, signed, verdictShort } from "@/lib/dossier";
+import { axisTick, duration, eyebrowFor, group, longDate, signed, verdictShort } from "@/lib/dossier";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { timeCostPerTag } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
@@ -51,35 +56,14 @@ interface ProblemSummary {
 const FALLBACK_DURATION = 7200;
 
 export default function AnalysisPage() {
-  const { allRating, allSubmissionsData, contestData, userInfoData, partError } = useStore() as any;
+  const { allRating, allSubmissionsData, contestData, userInfoData, partError, fetchData } = useStore() as any;
+  const { username, setUsernamePopupisopen } = useUsernameStore() as unknown as {
+    username: string;
+    setUsernamePopupisopen: (isOpen: boolean) => void;
+  };
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  // A control shaped like a menu owes the two ways out of one. Escape returns
-  // focus to the trigger: closing unmounts the popup, so without this
-  // focus lands on a removed node and Tab restarts from the top of the document.
-  useEffect(() => {
-    if (!dropdownOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setDropdownOpen(false);
-      triggerRef.current?.focus();
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (!pickerRef.current?.contains(e.target as Node)) setDropdownOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [dropdownOpen]);
-
   useEffect(() => {
     if (!allRating?.result) return;
     const sorted = [...allRating.result].sort(
@@ -119,7 +103,7 @@ export default function AnalysisPage() {
     : 0;
 
   /** contest.list is already in the store — no extra request for the x-scale. */
-  const duration = useMemo(() => {
+  const contestLength = useMemo(() => {
     const match = (contestData?.result ?? []).find(
       (c: any) => c.id === selectedContest?.contestId
     );
@@ -199,7 +183,7 @@ export default function AnalysisPage() {
     const byStart = [...problemSummaries].sort(
       (a, b) => a.firstAttemptTime - b.firstAttemptTime
     );
-    const pos = (t: number) => `${Math.min(100, Math.max(0, (t / duration) * 100))}%`;
+    const pos = (t: number) => `${Math.min(100, Math.max(0, (t / contestLength) * 100))}%`;
     let cursor = 0;
     const out = byStart.map((p) => {
       const end = p.solved ? p.solveTime! : p.lastAttemptTime;
@@ -208,17 +192,17 @@ export default function AnalysisPage() {
       return {
         ...p,
         thinkLeft: pos(start),
-        thinkWidth: `${Math.min(100, Math.max(0, ((end - start) / duration) * 100))}%`,
+        thinkWidth: `${Math.min(100, Math.max(0, ((end - start) / contestLength) * 100))}%`,
         markPositions: p.marks.map((m) => ({ left: pos(m.at), ac: m.ac })),
-        result: p.solved ? `AC ${clock(p.solveTime!)}` : "Unsolved",
+        result: p.solved ? `AC ${duration(p.solveTime!)}` : "Unsolved",
       };
     });
     return out.sort((a, b) => a.index.localeCompare(b.index));
-  }, [problemSummaries, duration]);
+  }, [problemSummaries, contestLength]);
 
   const axisTicks = useMemo(
-    () => [0, 0.25, 0.5, 0.75, 1].map((f) => hourClock(duration * f)),
-    [duration]
+    () => [0, 0.25, 0.5, 0.75, 1].map((f) => axisTick(contestLength * f)),
+    [contestLength]
   );
 
   const costTags = useMemo(
@@ -239,102 +223,44 @@ export default function AnalysisPage() {
 
   return (
     <>
-      {/* Header + contest picker ---------------------------------------- */}
-      <div className="border-b border-rule px-5 pb-[18px] pt-[22px]">
-        <div className="mb-2.5 font-display text-label uppercase text-faint">
-          {eyebrowFor("/analysis")}
-        </div>
-        <h1 className="mb-4 font-display text-title font-bold text-foreground">
-          Timeline
-        </h1>
-      </div>
+      <PageHeader eyebrow={eyebrowFor("/analysis")} title="Timeline" />
 
-      {/* Its own strip, edge to edge, rather than a bordered box floating inside
-          the header block — the same rule the filter rows follow. */}
-      <div ref={pickerRef} className="relative border-b border-rule">
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setDropdownOpen((v) => !v)}
-          aria-expanded={dropdownOpen}
-          aria-haspopup="listbox"
-          aria-controls="contest-picker"
-          className="flex w-full items-center justify-between gap-4 bg-inset px-5 py-3 text-left transition-colors hover:bg-rowhover"
+      <div className="border-b border-rule">
+        <Select
+          value={selectedContest ? String(selectedContest.contestId) : undefined}
+          onValueChange={(v) =>
+            setSelectedContest(contests.find((c) => String(c.contestId) === v) ?? null)
+          }
         >
-          <span className="min-w-0 truncate text-body text-foreground">
-            {selectedContest ? (
-              <>
-                {selectedContest.contestName}
-                <span className="ml-3 text-faint">
-                  {longDate(selectedContest.ratingUpdateTimeSeconds)}
-                </span>
-              </>
-            ) : (
-              "Select a contest to analyze"
-            )}
-          </span>
-          <span className="flex shrink-0 items-center gap-3.5">
-            <span className="hidden text-meta text-faint sm:inline">
-              {Math.max(0, contests.length - (selectedContest ? 1 : 0))} more contests
-            </span>
-            <ChevronDown
-              className={cn(
-                "h-[15px] w-[15px] text-muted-foreground transition-transform",
-                dropdownOpen && "rotate-180"
-              )}
-            />
-          </span>
-        </button>
-
-        {dropdownOpen && (
-          <div
-            id="contest-picker"
-            className="absolute inset-x-0 z-50 max-h-[60vh] overflow-y-auto border-b border-rule bg-card duration-200 animate-in fade-in slide-in-from-top-1"
+          <SelectTrigger
+            aria-label="Contest"
+            className="h-auto min-h-[44px] gap-4 border-0 bg-inset px-5 py-3 hover:bg-rowhover"
           >
-            {contests.length === 0 && (
-              <div className="px-5 py-3.5 text-meta text-muted-foreground">
-                No rated contests found. Set a handle in the sidebar.
-              </div>
-            )}
-            {contests.map((c) => {
-              const delta = c.newRating - c.oldRating;
-              return (
-                <button
-                  key={c.contestId}
-                  type="button"
-                  onClick={() => {
-                    setSelectedContest(c);
-                    setDropdownOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between gap-4 border-b border-hair px-5 py-3 text-left transition-colors last:border-0 hover:bg-rowhover"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-body text-foreground">
-                      {c.contestName}
-                    </span>
-                    <span className="text-label text-faint">
-                      {longDate(c.ratingUpdateTimeSeconds)}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 border px-2 py-0.5 text-label tabular-nums",
-                      delta >= 0
-                        ? "border-rule text-foreground"
-                        : "border-red-500 text-alert"
-                    )}
-                  >
-                    {signed(delta)}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-4 text-left">
+              <SelectValue placeholder="Select a contest to analyze" />
+              <span className="hidden shrink-0 text-meta text-faint sm:inline">
+                {Math.max(0, contests.length - (selectedContest ? 1 : 0))} more contests
+              </span>
+            </span>
+          </SelectTrigger>
+          <SelectContent className="rounded-none">
+            {contests.map((c) => (
+              <SelectItem key={c.contestId} value={String(c.contestId)}>
+                {c.contestName}
+                <span className="ml-3 text-faint">{longDate(c.ratingUpdateTimeSeconds)}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {typeof userInfoData === "string" && !(allSubmissionsData?.result && allRating?.result) ? (
-        <Notice>{loadFailureText(userInfoData)}</Notice>
+        <DataFailed
+          error={userInfoData}
+          handle={username}
+          onRetry={() => void fetchData(username, true)}
+          onChangeHandle={() => setUsernamePopupisopen(true)}
+        />
       ) : partError?.rating && !allRating?.result ? (
         <Notice>
           <PartFailed text="Rating history did not load." />
@@ -344,7 +270,11 @@ export default function AnalysisPage() {
           <PartFailed text="Submissions did not load." />
         </Notice>
       ) : !selectedContest ? (
-        <Notice>Pick any rated contest above to see where the round went.</Notice>
+        <EmptyOrLoading
+          loading={!!username && !allRating?.result}
+          hasHandle={!!username}
+          empty="No rated contest yet. A post-mortem appears after the first one."
+        />
       ) : !allSubmissionsData?.result ? (
         <Notice>Reading submissions…</Notice>
       ) : (
@@ -364,7 +294,7 @@ export default function AnalysisPage() {
                 label: "Solved / tried",
                 value: `${solvedCount} / ${problemSummaries.length}`,
               },
-              { label: "Time wasted", value: clock(totalWasted), accent: totalWasted > 0 },
+              { label: "Time on failed tries", value: duration(totalWasted), accent: totalWasted > 0 },
             ]}
           />
 
@@ -388,7 +318,7 @@ export default function AnalysisPage() {
                 </span>
               }
             >
-              Where the {Math.round((duration / 3600) * 10) / 10} hours went
+              Where the {axisTick(contestLength)} went
             </FigCaption>
 
             {lanes.length ? (
@@ -412,8 +342,8 @@ export default function AnalysisPage() {
                       role="img"
                       aria-label={`${l.index}: ${
                         l.solved
-                          ? `solved at ${clock(l.solveTime!)}`
-                          : `unsolved, last attempt at ${clock(l.lastAttemptTime)}`
+                          ? `solved at ${duration(l.solveTime!)}`
+                          : `unsolved, last attempt at ${duration(l.lastAttemptTime)}`
                       } after ${l.markPositions.length} attempt${
                         l.markPositions.length === 1 ? "" : "s"
                       }`}
@@ -453,7 +383,13 @@ export default function AnalysisPage() {
                   <span className="hidden w-[42px] shrink-0 sm:block" aria-hidden />
                   <div className="relative flex min-w-0 flex-1">
                     {axisTicks.slice(0, -1).map((t, i) => (
-                      <span key={t + i} className="flex-1 text-label tabular-nums text-faint">
+                      <span
+                        key={t + i}
+                        className={cn(
+                          "flex-1 text-label tabular-nums text-faint",
+                          i % 2 === 1 && "max-sm:hidden"
+                        )}
+                      >
                         {t}
                       </span>
                     ))}
@@ -472,7 +408,7 @@ export default function AnalysisPage() {
           {/* Breakdown + tag cost --------------------------------------- */}
           <div className="flex flex-col items-stretch xl:flex-row">
             <div className="min-w-0 flex-1 xl:border-r xl:border-rule">
-              <FigCaption>Problem breakdown</FigCaption>
+              <FigCaption aside="only problems with a submission">Problem breakdown</FigCaption>
               {/* Connected rows, not floating cards: the panel beside this one
                   already divides with hairlines, and two panels side by side
                   cannot disagree about what a row is. */}
@@ -516,7 +452,7 @@ export default function AnalysisPage() {
                               : "border-alert bg-alert uppercase text-background"
                           )}
                         >
-                          {p.solved ? `AC in ${clock(p.solveTime!)}` : "Unsolved"}
+                          {p.solved ? `AC in ${duration(p.solveTime!)}` : "Unsolved"}
                         </span>
                       </div>
                       <div className="mt-2.5 flex flex-wrap items-center gap-3.5 text-label text-muted-foreground">
@@ -541,7 +477,7 @@ export default function AnalysisPage() {
             </div>
 
             <div className="shrink-0 border-t border-rule xl:w-[452px] xl:border-t-0">
-              <FigCaption>Tags that cost you time</FigCaption>
+              <FigCaption>Tags behind the failed tries</FigCaption>
               {costTags.length ? (
                 costTags.map((t) => (
                   <a
@@ -563,7 +499,7 @@ export default function AnalysisPage() {
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2 text-label tabular-nums text-alert">
-                      −{clock(t.seconds)}
+                      −{duration(t.seconds)}
                       <ArrowRight className="h-[11px] w-[11px]" />
                     </span>
                   </a>
@@ -574,10 +510,18 @@ export default function AnalysisPage() {
 
               {totalWasted > 0 && failedTagShare ? (
                 <div className="border-l-2 border-red-500 bg-flag-wash py-4 pl-[18px] pr-5 text-meta leading-[1.7] text-muted-foreground">
-                  You lost <b className="text-foreground">{clock(totalWasted)}</b> to failed
-                  attempts — {Math.round((totalWasted / duration) * 100)}% of the round.{" "}
-                  {failedTagShare.count} of {failedTagShare.of} came from{" "}
-                  <b className="text-foreground">{failedTagShare.tag}</b>.
+                  <b className="text-foreground">{duration(totalWasted)}</b> went to failed
+                  tries, {Math.round((totalWasted / contestLength) * 100)}% of the round.{" "}
+                  {failedTagShare.count === failedTagShare.of ? (
+                    <>
+                      All of it was on <b className="text-foreground">{failedTagShare.tag}</b>.
+                    </>
+                  ) : (
+                    <>
+                      {failedTagShare.count} of {failedTagShare.of} failed problems had the tag{" "}
+                      <b className="text-foreground">{failedTagShare.tag}</b>.
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>

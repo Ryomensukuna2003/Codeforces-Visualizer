@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useStore } from "@/components/Providers/fetchAPI";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
@@ -25,8 +24,11 @@ import {
   TH,
   THead,
   TagList,
-  rowClass,
   PartFailed,
+  DataFailed,
+  Row,
+  RowLink,
+  Table,
 } from "@/components/dossier/primitives";
 import {
   VERDICT_FILTERS,
@@ -50,11 +52,11 @@ import { cn } from "@/lib/utils";
 
 const PER_PAGE = 100;
 const ANY = "__any__";
-const stackedCell = "max-sm:min-h-[44px] max-sm:w-full max-sm:border-l-0 max-sm:border-t max-sm:border-hair max-sm:pl-5";
 
 export default function SubmissionsPage() {
-  const { allSubmissionsData, isLoading, partError } = useStore() as any;
-  const { username } = useUsernameStore() as any;
+  const { allSubmissionsData, userInfoData, isLoading, partError, retry } = useStore() as any;
+  const { username, setUsernamePopupisopen } = useUsernameStore() as any;
+  const storeFailed = typeof userInfoData === "string";
 
   const [verdict, setVerdict] = useState<VerdictFilter>("ALL");
   const [from, setFrom] = useState(800);
@@ -155,7 +157,7 @@ export default function SubmissionsPage() {
         actions={
           <>
             <span className="font-mono text-meta tabular-nums text-muted-foreground">
-              {group(summary.total)} total · {group(summary.ac)} AC
+              {group(summary.total)} submissions · {group(summary.ac)} accepted
             </span>
             <button
               type="button"
@@ -209,9 +211,9 @@ export default function SubmissionsPage() {
           role={tape.length ? "img" : undefined}
           aria-label={
             tape.length
-              ? `Last ${tape.length} verdicts, newest last: ${
+              ? `Last ${tape.length} verdicts, oldest first: ${
                   tape.filter(Boolean).length
-                } accepted, ${tape.filter((v) => !v).length} failed`
+                } accepted, ${tape.filter((v) => !v).length} failed.`
               : undefined
           }
         >
@@ -246,16 +248,16 @@ export default function SubmissionsPage() {
                   : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
               )}
             >
-              {v}
+              {v === "ALL" ? "All" : v}
             </button>
           ))}
         </div>
 
-        <FilterCell className={stackedCell}>
+        <FilterCell stacked>
           <RatingRange from={from} to={to} onFrom={change(setFrom)} onTo={change(setTo)} />
         </FilterCell>
 
-        <FilterCell label="tag" className={stackedCell}>
+        <FilterCell label="tag" stacked>
           <Select value={tag} onValueChange={change(setTag)}>
             <SelectTrigger className={cn(selectTrigger, "w-[130px]")} aria-label="Filter by tag">
               <SelectValue />
@@ -273,7 +275,7 @@ export default function SubmissionsPage() {
           </Select>
         </FilterCell>
 
-        <FilterCell label="language" className={stackedCell}>
+        <FilterCell label="language" stacked>
           <Select value={lang} onValueChange={change(setLang)}>
             <SelectTrigger
               className={cn(selectTrigger, "w-[150px]")}
@@ -309,75 +311,81 @@ export default function SubmissionsPage() {
       {/* Tempo ----------------------------------------------------------- */}
       {tempo.length ? (
         <div className="border-b border-rule">
-          <FigCaption aside={`${group(summary.total)} submissions`}>
-            Submission tempo
-          </FigCaption>
+          <FigCaption>Submission tempo</FigCaption>
           <HeatMapGraph data={tempo} />
         </div>
       ) : null}
 
       {/* Table ----------------------------------------------------------- */}
-      <THead>
-        <TH className="w-[72px]">Verdict</TH>
-        <TH first>Problem</TH>
-        <TH className="w-[72px]">Rating</TH>
-        <TH className="hidden w-[150px] lg:flex">Language</TH>
-        <TH className="hidden w-[80px] sm:flex">Time</TH>
-        <TH className="hidden w-[88px] sm:flex">Memory</TH>
-        <TH className="w-[96px]">Date</TH>
-      </THead>
+      <Table label="Submissions">
+        <THead>
+          <TH className="w-[56px] sm:w-[72px]">Verdict</TH>
+          <TH first>Problem</TH>
+          <TH className="w-[48px] sm:w-[72px]">Rating</TH>
+          <TH className="hidden w-[150px] lg:flex">Language</TH>
+          <TH className="hidden w-[80px] sm:flex">Time</TH>
+          <TH className="hidden w-[88px] sm:flex">Memory</TH>
+          <TH className="w-[64px] sm:w-[96px]">Date</TH>
+        </THead>
 
-      {visible.length ? (
-        visible.map((s) => {
-          const ac = s.verdict === "OK";
-          return (
-            <Link
-              key={s.id}
-              href={`https://codeforces.com/contest/${s.problem.contestId}/submission/${s.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(rowClass, !ac && "bg-flag")}
-            >
-              <TD className="w-[72px] border-r border-hair">
-                <span
+        {visible.map((s) => {
+            const ac = s.verdict === "OK";
+            return (
+              <Row key={s.id} className={cn(!ac && "bg-flag")}>
+                <TD className="w-[56px] border-r border-hair sm:w-[72px]">
+                  <span
+                    className={cn(
+                      "font-mono text-label font-semibold",
+                      ac ? "text-foreground" : "text-alert"
+                    )}
+                  >
+                    <span aria-hidden>{verdictShort(s.verdict)}</span>
+                    <span className="sr-only">{verdictLong(s.verdict)}</span>
+                  </span>
+                </TD>
+                <TD first className="gap-3 py-3">
+                  <RowLink
+                    href={`https://codeforces.com/contest/${s.problem.contestId}/submission/${s.id}`}
+                    external
+                    className="min-w-0 truncate text-body text-foreground"
+                  >
+                    {s.problem.index}. {s.problem.name}
+                  </RowLink>
+                  <TagList tags={s.problem.tags ?? []} flagged={!ac} className="hidden shrink-0 lg:flex" />
+                </TD>
+                <TD
                   className={cn(
-                    "font-mono text-label font-semibold",
-                    ac ? "text-foreground" : "text-alert"
+                    "w-[48px] font-mono text-meta tabular-nums sm:w-[72px]",
+                    ratingText(s.problem.rating)
                   )}
                 >
-                  <span aria-hidden>{verdictShort(s.verdict)}</span>
-                  <span className="sr-only">{verdictLong(s.verdict)}</span>
-                </span>
-              </TD>
-              <TD first className="gap-3 py-3">
-                <span className="truncate text-body text-foreground">
-                  {s.problem.index}. {s.problem.name}
-                </span>
-                <TagList tags={s.problem.tags ?? []} flagged={!ac} className="hidden md:flex" />
-              </TD>
-              <TD
-                className={cn(
-                  "w-[72px] font-mono text-meta tabular-nums",
-                  ratingText(s.problem.rating)
-                )}
-              >
-                {s.problem.rating ?? "—"}
-              </TD>
-              <TD className="hidden w-[150px] lg:flex">
-                <span className="truncate text-meta text-faint">{s.programmingLanguage}</span>
-              </TD>
-              <TD className="hidden w-[80px] font-mono text-meta tabular-nums text-faint sm:flex">
-                {s.timeConsumedMillis != null ? `${group(s.timeConsumedMillis)} ms` : "—"}
-              </TD>
-              <TD className="hidden w-[88px] font-mono text-meta tabular-nums text-faint sm:flex">
-                {bytes(s.memoryConsumedBytes)}
-              </TD>
-              <TD className="w-[96px] font-mono text-meta tabular-nums text-faint">
-                {shortDate(s.creationTimeSeconds)}
-              </TD>
-            </Link>
-          );
-        })
+                  {s.problem.rating ?? "—"}
+                </TD>
+                <TD className="hidden w-[150px] lg:flex">
+                  <span className="truncate text-meta text-faint">{s.programmingLanguage}</span>
+                </TD>
+                <TD className="hidden w-[80px] font-mono text-meta tabular-nums text-faint sm:flex">
+                  {s.timeConsumedMillis != null ? `${group(s.timeConsumedMillis)} ms` : "—"}
+                </TD>
+                <TD className="hidden w-[88px] font-mono text-meta tabular-nums text-faint sm:flex">
+                  {bytes(s.memoryConsumedBytes)}
+                </TD>
+                <TD className="w-[64px] font-mono text-meta tabular-nums text-faint sm:w-[96px]">
+                  {shortDate(s.creationTimeSeconds)}
+                </TD>
+              </Row>
+            );
+          })}
+
+      </Table>
+
+      {visible.length ? null : storeFailed ? (
+        <DataFailed
+          error={userInfoData}
+          handle={username}
+          onRetry={retry}
+          onChangeHandle={() => setUsernamePopupisopen(true)}
+        />
       ) : partError?.status ? (
         <Notice>
           <PartFailed text="Submissions did not load." />

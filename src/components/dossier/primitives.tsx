@@ -605,16 +605,20 @@ function NoHandle() {
   const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
     setUsernamePopupisopen: (isOpen: boolean) => void;
   };
+  // handle-hidden: a returning visitor's handle is restored after hydration, so
+  // without it they see "No handle is set." flash before their data.
   return (
-    <Notice
-      action={
-        <button type="button" onClick={() => setUsernamePopupisopen(true)} className={actionButton}>
-          Set a handle
-        </button>
-      }
-    >
-      No handle is set.
-    </Notice>
+    <div className="handle-hidden">
+      <Notice
+        action={
+          <button type="button" onClick={() => setUsernamePopupisopen(true)} className={actionButton}>
+            Set a handle
+          </button>
+        }
+      >
+        No handle is set.
+      </Notice>
+    </div>
   );
 }
 

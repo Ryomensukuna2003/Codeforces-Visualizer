@@ -150,8 +150,8 @@ export function windowStart(nowSec: number, days: number): number {
  */
 export function aboveNote(solved: number, rated: number, above: number, pivot: number): string {
   if (solved <= 0) return "nothing new";
-  if (rated <= 0) return "ratings not published yet";
-  if (rated < solved) return `${above} above ${pivot} · ${solved - rated} not rated yet`;
+  if (rated <= 0) return "unrated problems only";
+  if (rated < solved) return `${above} above ${pivot} · ${solved - rated} unrated`;
   return `${above} above ${pivot}`;
 }
 
