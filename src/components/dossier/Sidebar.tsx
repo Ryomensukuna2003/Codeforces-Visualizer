@@ -94,15 +94,11 @@ export function DossierSidebar() {
         <button
           type="button"
           onClick={() => openHandleDialog(username ? "view" : "mine")}
-          aria-label={
-            !username
-              ? undefined
-              : mine
-              ? `Your handle, ${username}. Look up another.`
-              : `Viewing ${username}. Look up another.`
-          }
           className="flex min-h-[44px] min-w-0 items-center gap-2 px-3 text-left transition-colors hover:bg-rowhover md:hidden"
         >
+          {/* sr-only around the visible text, not an aria-label: the name must
+              contain what is shown (WCAG 2.5.3). */}
+          {username ? <span className="sr-only">{mine ? "Your handle: " : "Viewing: "}</span> : null}
           <span className="truncate text-meta text-foreground">
             {username || "set a handle"}
           </span>
@@ -111,6 +107,7 @@ export function DossierSidebar() {
               {rating}
             </span>
           ) : null}
+          {username ? <span className="sr-only">. Look up another.</span> : null}
         </button>
 
         {/* A cell, not a button floating in padding. It used to be a 28px
