@@ -26,25 +26,12 @@ function useThemeToggle() {
   return { mounted, isDark, label, toggle }
 }
 
-function useIsDesktop() {
-  const [desktop, setDesktop] = React.useState(false)
-  React.useEffect(() => {
-    const query = window.matchMedia("(min-width: 768px)")
-    const sync = () => setDesktop(query.matches)
-    sync()
-    query.addEventListener("change", sync)
-    return () => query.removeEventListener("change", sync)
-  }, [])
-  return desktop
-}
-
 interface ModeToggleProps {
   className?: string
 }
 
 export function ModeToggle({ className }: ModeToggleProps) {
   const { label, toggle } = useThemeToggle()
-  const desktop = useIsDesktop()
 
   return (
     // `relative` is load-bearing: the Moon is absolutely positioned so the two
@@ -56,8 +43,6 @@ export function ModeToggle({ className }: ModeToggleProps) {
       onClick={toggle}
       aria-label={label}
       title={label}
-      tabIndex={desktop ? -1 : undefined}
-      aria-hidden={desktop ? true : undefined}
     >
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
