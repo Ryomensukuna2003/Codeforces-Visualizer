@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
 import { DossierSidebar, HANDLE_ROUTES } from "./Sidebar";
+import { ViewingBar } from "./ViewingBar";
 
 /**
  * App shell: the sidebar plus the main column, wrapped around every route.
@@ -56,6 +57,7 @@ export function DossierShell({ children }: { children: React.ReactNode }) {
         <DossierSidebar />
       </aside>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1">
+        {HANDLE_ROUTES.includes(pathname) && pathname !== "/compare" ? <ViewingBar /> : null}
         {children}
       </main>
     </div>

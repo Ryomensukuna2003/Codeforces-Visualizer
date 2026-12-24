@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useState, useEffect, useMemo, startTransition } from "react";
-import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { sameHandle, useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric, postQuietly, useStore, type PartError } from "./Providers/fetchAPI";
 import Skeleton_Fragment, { Bar, StatValuePlaceholder, VERDICT_BOX } from "./skeleton-components";
 import { CompetitiveProgrammingQuotes } from "./CP-Quotes";
@@ -47,13 +47,15 @@ const SUBMISSION_METRICS = ["Accuracy", "Range", "Power", "Speed"];
 const RATING_METRICS = ["Durability", "Potential"];
 
 export function CodeforcesVisualizerComponent() {
-  const { username, setAttempted, UsernamePopupisopen, setUsernamePopupisopen } =
+  const { username, myHandle, setAttempted, UsernamePopupisopen, setUsernamePopupisopen } =
     useUsernameStore() as unknown as {
       username: string;
+      myHandle: string;
       setAttempted: (attempted: string[]) => void;
       UsernamePopupisopen: boolean;
       setUsernamePopupisopen: (isOpen: boolean) => void;
     };
+  const mine = sameHandle(username, myHandle);
   const [questions, setquestions] = useState(0);
   const [total_Solved, setTotalSolved] = useState(0);
   const [LineGraphData, setLineGraphData] = useState<Rating[]>([]);
@@ -542,7 +544,7 @@ export function CodeforcesVisualizerComponent() {
                     className="flex flex-col items-start gap-3 text-body text-muted-foreground"
                   />
                 ) : ratingFailed ? (
-                  <p className="text-body text-muted-foreground">Needs your rating history.</p>
+                  <p className="text-body text-muted-foreground">Needs {mine ? "your" : "a"} rating history.</p>
                 ) : (
                   <CompetitiveProgrammingQuotes />
                 )}
@@ -589,6 +591,7 @@ export function CodeforcesVisualizerComponent() {
             ratings={ratingReady ? allRating.result : null}
             nowMs={now}
             failed={subsFailed}
+            mine={mine}
           />
 
           {/* Stat strip ------------------------------------------------- */}
@@ -663,7 +666,7 @@ export function CodeforcesVisualizerComponent() {
               )}
             </div>
             <div className="shrink-0 border-t border-rule xl:w-[392px] xl:border-t-0">
-              <FigCaption aside="0 to 100, from your submissions and contests">
+              <FigCaption aside={mine ? "0 to 100, from your submissions and contests" : "0 to 100, from submissions and contests"}>
                 Stand parameters
               </FigCaption>
               <StandParameters

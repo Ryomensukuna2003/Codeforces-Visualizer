@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import {
   commitVisit,
@@ -60,7 +61,7 @@ export function useVisitBaseline(handle: string | undefined): VisitBaseline {
     const storage = getStorage();
     if (!handle || !storage) return;
     const now = Date.now();
-    commitVisit(storage, handle, now);
+    commitVisit(storage, handle, now, useUsernameStore.getState().myHandle);
     const kind = commitVisitor(storage, now);
     if (kind === "new") countMetric("visit:new");
     else if (kind === "returned") countMetric("visit:returned");

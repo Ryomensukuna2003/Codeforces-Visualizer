@@ -45,6 +45,7 @@ export function SinceStrip({
   ratings,
   nowMs,
   failed = false,
+  mine = true,
 }: {
   handle: string;
   /** The profile's rating; 0 when unrated. Sets the "above" pivot. */
@@ -56,6 +57,8 @@ export function SinceStrip({
   nowMs: number | null;
   /** The submission list did not load; its cells show a dash instead of a placeholder. */
   failed?: boolean;
+  /** The handle on screen is the visitor's own. */
+  mine?: boolean;
 }) {
   const baseline = useVisitBaseline(handle);
   const nowSec = Math.floor((nowMs ?? Date.now()) / 1000);
@@ -87,9 +90,9 @@ export function SinceStrip({
   const dateOf = (s: number) => (fromSnapshot ? utcDate(s, withYear) : localDate(s, nowSec));
 
   let title = "Last 30 days";
-  let aside = baseline.status === "pending" ? "" : "Come back after your next contest.";
+  let aside = baseline.status === "pending" ? "" : mine ? "Come back after your next contest." : "Look again after their next contest.";
   if (since) {
-    title = fromSnapshot ? `Since ${dateOf(baseSec)}` : "Since your last visit";
+    title = fromSnapshot ? `Since ${dateOf(baseSec)}` : mine ? "Since your last visit" : "Since you last looked";
     aside = fromSnapshot ? "last opened here on that day (UTC)" : `${dateOf(baseSec)}, ${ageOf(baseSec, nowSec)}`;
   } else if (hasBase) {
     aside = `Nothing new since ${dateOf(baseSec)}.`;
@@ -145,7 +148,7 @@ export function SinceStrip({
   }
 
   return (
-    <section aria-label={since ? "Changes since your last visit" : "Changes in the last 30 days"}>
+    <section aria-label={since ? mine ? "Changes since your last visit" : "Changes since you last looked" : "Changes in the last 30 days"}>
       <div className={SINCE_CAPTION}>
         {captionPending ? (
           <Bar className="h-3 w-32" />

@@ -2,21 +2,39 @@
 
 import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
+import { countMetric } from "@/components/Providers/fetchAPI";
+import { HANDLE_RE } from "@/lib/analytics";
+import { HANDLE_STORE_VERSION, migrateStoredHandle, sameHandle } from "@/lib/myhandle";
+
+export { sameHandle };
+
+type HandleDialogMode = "view" | "mine";
 
 type UsernameState = {
+  /** The handle on screen. Not persisted. */
   username: string;
+  /** The visitor's own handle. Persisted. */
+  myHandle: string;
+  /** View a handle. Writes the URL and never changes `myHandle`. */
   setUsername: (username: string) => void;
+  /** Make a handle the visitor's own and view it. */
+  setMyHandle: (handle: string) => void;
+  handleDialogMode: HandleDialogMode;
+  openHandleDialog: (mode: HandleDialogMode) => void;
   Attempted: string[];
   setAttempted: (Attempted: string[]) => void;
   UsernamePopupisopen: boolean;
   setUsernamePopupisopen: (isOpen: boolean) => void;
 };
 
-/** `?handle=` on first load, if there is one. */
+/** `?handle=` on first load, if it is a well-formed handle. */
 function handleFromUrl(): string {
   if (typeof window === "undefined") return "";
-  return new URLSearchParams(window.location.search).get("handle")?.trim() ?? "";
+  const raw = new URLSearchParams(window.location.search).get("handle")?.trim() ?? "";
+  return HANDLE_RE.test(raw) ? raw : "";
 }
+
+const loadedWithHandle = handleFromUrl() !== "";
 
 /**
  * Mirror the handle into `?handle=`, so the page someone is looking at has an
@@ -39,46 +57,52 @@ function writeUrl(username: string) {
 }
 
 /**
- * Only `username` is persisted. `Attempted` is derived from the submission
- * history on every load, and persisting `UsernamePopupisopen` would reopen the
- * dialog on every visit — so both are deliberately left out of `partialize`.
+ * Only `myHandle` is persisted. The handle on screen lives in memory and in
+ * `?handle=`, so two tabs never change each other's handle. `Attempted` is
+ * derived from the submission history on every load, and persisting
+ * `UsernamePopupisopen` would reopen the dialog on every visit.
  */
 export const useUsernameStore = create<UsernameState>()(
   devtools(
     persist(
-      (set) => ({
+      (set, get) => ({
         username: "",
-        // The URL write lives here rather than at the call sites so the two
-        // entry points — the landing form and the sidebar's switch dialog —
-        // cannot drift apart on it.
+        myHandle: "",
         setUsername: (username: string) => {
           set({ username });
           writeUrl(username);
         },
+        setMyHandle: (handle: string) => {
+          const hadHandle = get().myHandle !== "";
+          set({ myHandle: handle, username: handle });
+          writeUrl(handle);
+          if (!hadHandle && loadedWithHandle) countMetric("shared:claimed");
+        },
+        handleDialogMode: "view",
+        openHandleDialog: (mode) => set({ handleDialogMode: mode, UsernamePopupisopen: true }),
         Attempted: [],
         setAttempted: (Attempted: string[]) => set({ Attempted }),
-        // Closed by default. It used to start open, because it was the front
-        // door; now `/` shows the landing page when there is no handle, and this
-        // dialog only ever opens because the sidebar asked it to. Left as `true`
-        // it would pop over the landing page and restore the exact wall the
+        // Closed by default: `/` shows the landing page when there is no
+        // handle, and opened over it this dialog would restore the wall the
         // landing page exists to remove.
         UsernamePopupisopen: false,
-        setUsernamePopupisopen: (isOpen: boolean) => set({ UsernamePopupisopen: isOpen }),
+        setUsernamePopupisopen: (isOpen: boolean) =>
+          set(isOpen ? { handleDialogMode: "view", UsernamePopupisopen: true } : { UsernamePopupisopen: false }),
       }),
       {
         name: "cfstats.handle",
-        partialize: (state) => ({ username: state.username }),
-        // A stored handle means we already know who we're looking at, so the
-        // dialog should not block the page on load.
-        //
-        // `?handle=` wins over the stored one: it is the more specific request,
-        // and it is what makes a shared link show the sender's dossier rather
-        // than silently redirecting the recipient to their own.
-        onRehydrateStorage: () => (state) => {
-          if (!state) return;
-          const fromUrl = handleFromUrl();
-          if (fromUrl && fromUrl !== state.username) state.setUsername(fromUrl);
-          if (fromUrl || state.username) state.setUsernamePopupisopen(false);
+        version: HANDLE_STORE_VERSION,
+        partialize: (state) => ({ myHandle: state.myHandle }),
+        migrate: (persisted, version) =>
+          migrateStoredHandle(persisted, version, (h) => HANDLE_RE.test(h)),
+        // `?handle=` wins over the stored handle: it is the more specific
+        // request, and it is what makes a shared link show the sender's dossier.
+        // Done here, not in `onRehydrateStorage`: this runs before the store
+        // exists for any callback, and before the first render.
+        merge: (persisted, current) => {
+          const stored = (persisted as { myHandle?: unknown } | undefined)?.myHandle;
+          const myHandle = typeof stored === "string" && HANDLE_RE.test(stored) ? stored : "";
+          return { ...current, myHandle, username: handleFromUrl() || myHandle };
         },
       }
     )

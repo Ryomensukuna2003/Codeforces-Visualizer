@@ -42,9 +42,7 @@ const HANDLE_ERROR =
   "A handle has letters, digits, underscore, dot or hyphen, 24 characters at most.";
 
 export function Landing() {
-  const { setUsername } = useUsernameStore() as unknown as {
-    setUsername: (username: string) => void;
-  };
+  const { setUsername, setMyHandle } = useUsernameStore();
   const [handle, setHandle] = React.useState("");
   const [error, setError] = React.useState("");
 
@@ -56,9 +54,9 @@ export function Landing() {
       setError(HANDLE_ERROR);
       return;
     }
-    // `setUsername` writes the handle into the URL and `DossierShell` fetches on
+    // `setMyHandle` writes the handle into the URL and `DossierShell` fetches on
     // the change, so there is nothing else to kick off here.
-    setUsername(next);
+    setMyHandle(next);
   };
 
   return (

@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { PageHeader } from "@/components/dossier/primitives";
+import { countMetric } from "@/components/Providers/fetchAPI";
 
 export function Redirect({ handle }: { handle: string }) {
   const target = `/?handle=${encodeURIComponent(handle)}`;
 
   React.useEffect(() => {
+    countMetric("shared:opened");
     window.location.replace(target);
   }, [target]);
 
