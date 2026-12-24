@@ -284,8 +284,7 @@ function acRateSplit(allSubmissionsData: any, userRating: number) {
  * (`oldRating` is 0), so on its own it gives `null` too.
  *
  * `null` means "no movement to measure", which is a different fact from a
- * measured net zero. Returning 0 for both let the verdict tell someone who has
- * not competed in a month that they are "flat over the last 30 days".
+ * measured net zero.
  */
 export function deltaLast30d(allRating: any): number | null {
   return netDelta(last30(allRating));

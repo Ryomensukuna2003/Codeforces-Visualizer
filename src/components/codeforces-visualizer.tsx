@@ -182,9 +182,8 @@ export function CodeforcesVisualizerComponent() {
           ratingFreqMap
         );
         processRatingFreqGraph(ratingFreqMap, ratingFreq);
-        // Fed the array just built, not the `barGraphData` state, which is still
-        // the previous handle's distribution at this point — or empty on the first
-        // parse, which made the average 0 for the whole session.
+        // Fed the array just built: the `barGraphData` state still holds the
+        // previous handle's distribution (or none) at this point.
         processBarGraphData(ratingFreq, setaverageAcceptedProblemRating);
 
         setTotalSolved(uniqueProblems.size);
@@ -433,7 +432,6 @@ export function CodeforcesVisualizerComponent() {
         />
       ) : (
         <>
-          {/* Masthead --------------------------------------------------- */}
           <div className="border-b border-rule px-5 pb-7 pt-8">
             {/* Responses are cached for five minutes, so the timestamp doubles as
                 the way out of stale data. */}
@@ -548,10 +546,9 @@ export function CodeforcesVisualizerComponent() {
                 )}
               </div>
 
-              {/* The verdict names a weakness and then left you to find it
-                  yourself. `weakTags` reads the submissions already in the
-                  store — no new fetch, and specifically not the 5 MB problemset,
-                  which `/` has never downloaded. The row is always reserved. */}
+              {/* `weakTags` reads the submissions already in the store: no new
+                  fetch, and never the 5 MB problemset, which `/` must not
+                  download. The row is always reserved. */}
               <div className="mt-4 min-h-[44px] md:min-h-4">
                 {subsFailed ? null : !subsReady ? (
                   <Bar className="h-3 w-56" />
@@ -592,7 +589,6 @@ export function CodeforcesVisualizerComponent() {
             mine={mine}
           />
 
-          {/* Stat strip ------------------------------------------------- */}
           <StatStrip
             items={[
               {
@@ -630,7 +626,6 @@ export function CodeforcesVisualizerComponent() {
             ]}
           />
 
-          {/* Rating curve + stand meters -------------------------------- */}
           <div className="flex flex-col border-b border-rule [contain-intrinsic-block-size:auto_710px] [content-visibility:auto] xl:flex-row xl:items-stretch xl:[contain-intrinsic-block-size:auto_390px]">
             {/* The chart fills whatever height the Stand panel beside it settles
                 on, so the two columns end on the same rule instead of leaving a
@@ -676,7 +671,6 @@ export function CodeforcesVisualizerComponent() {
             </div>
           </div>
 
-          {/* Coach ------------------------------------------------------ */}
           {unrated ? null : (
             <div className="[contain-intrinsic-block-size:auto_150px] [content-visibility:auto]">
               <ImprovementSuggestion

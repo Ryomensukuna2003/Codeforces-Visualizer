@@ -86,7 +86,7 @@ const tl = (t) => t * 86400;
   // Unsorted input gives the same answer.
   assert.deepEqual(deltaSince([...history].reverse(), tl(15)), deltaSince(history, tl(15)));
 
-  // Same figure as the previous deltaLast30d: newRating of the last minus oldRating of the first.
+  // newRating of the last contest minus oldRating of the first.
   const old = (rows, cutoff) => {
     const w = rows.filter((r) => r.ratingUpdateTimeSeconds >= cutoff).sort((a, b) => a.ratingUpdateTimeSeconds - b.ratingUpdateTimeSeconds);
     return w.length ? w[w.length - 1].newRating - w[0].oldRating : null;
@@ -396,7 +396,7 @@ const tl = (t) => t * 86400;
   assert.equal(changeOf(0, 0), 0);
 }
 
-// ---------- G10: unrated fresh solves
+// ---------- unrated fresh solves
 
 {
   const now = at(2026, 12, 24, 12);
@@ -427,7 +427,7 @@ const tl = (t) => t * 86400;
   assert.equal(yearly(solves, subsM, 1200, now)[0].rated, 1);
 }
 
-// ---------- G11: a window of N days is N local calendar days ending today
+// ---------- a window of N days is N local calendar days ending today
 
 {
   const now = at(2026, 12, 24, 12);
@@ -447,7 +447,7 @@ const tl = (t) => t * 86400;
   assert.equal(outside.solved, 0);
 }
 
-// ---------- G34: lastSolveDay and currentStartDay
+// ---------- lastSolveDay and currentStartDay
 
 {
   const now = at(2026, 12, 24, 12);

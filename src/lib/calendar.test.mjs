@@ -81,14 +81,12 @@ assert.equal(
   );
   assert.ok(text.includes("\r\n "), "the description is long enough to fold");
 
-  // Unescaping the description restores the plain text.
   const plain = description
     .slice("DESCRIPTION:".length)
     .replace(/\\n/g, "\n")
     .replace(/\\([\\;,])/g, "$1");
   assert.equal(plain, eventDetails(1139));
 
-  // Default duration.
   const noDuration = icsText({ ...contest, durationSeconds: undefined }, start);
   assert.ok(noDuration.includes("DTEND:20261228T163500Z"));
 
