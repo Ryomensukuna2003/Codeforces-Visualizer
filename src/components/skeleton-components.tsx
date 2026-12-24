@@ -129,10 +129,10 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
             <Bar className="h-3 w-24" />
             <Bar className="h-3 w-28" />
           </div>
-          <div className="flex min-h-[34px] items-center border-t border-hair px-5 max-md:min-h-[44px]">
+          <div className="flex min-h-[34px] items-center border-t border-hair px-5 max-md:min-h-[45px]">
             <Bar className="h-3 w-40" />
           </div>
-          <div className="flex min-h-[34px] items-center border-t border-hair px-5 py-2.5 max-md:min-h-[44px]">
+          <div className="flex min-h-[35px] items-center border-t border-hair px-5 py-2.5 max-md:min-h-[44px]">
             <Bar className="h-3 w-24" />
           </div>
         </div>

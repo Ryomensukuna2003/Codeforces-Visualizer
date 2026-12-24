@@ -153,7 +153,7 @@ export function StandParameters({
 
   const [nextContest, ...rest] = contests ?? [];
   const secondRow =
-    "flex min-h-[34px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5 max-md:min-h-[44px]";
+    "flex min-h-[35px] w-full items-center justify-between gap-3 border-t border-hair px-5 py-2.5 max-md:min-h-[44px]";
 
   return (
     <>
@@ -210,7 +210,7 @@ export function StandParameters({
           )}
         </div>
 
-        <div className="flex min-h-[34px] items-center gap-x-4 border-t border-hair px-5 max-md:min-h-[44px]">
+        <div className="flex min-h-[34px] items-center gap-x-4 border-t border-hair px-5 max-md:min-h-[45px]">
           {contests === null ? (
             <Bar className="h-3 w-40" />
           ) : nextContest?.id !== undefined ? (
