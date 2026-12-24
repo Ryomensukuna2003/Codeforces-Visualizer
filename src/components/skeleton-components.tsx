@@ -1,4 +1,5 @@
 import { Skeleton } from "./ui/skeleton";
+import { StatStrip } from "./dossier/primitives";
 
 /**
  * Loading state for the dossier overview — the same rules, strips and captions
@@ -32,17 +33,13 @@ const SinceStripSkeleton = () => (
       <Bar className="h-3 w-24 justify-self-end sm:order-3" />
       <Bar className="col-span-2 h-3 w-48 sm:order-2 sm:col-span-1" />
     </div>
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
-          <Bar className="mb-2.5 h-[11px] w-16" />
-          <StatValuePlaceholder />
-          <div className="mt-2 text-label">
-            <NotePlaceholder />
-          </div>
-        </div>
-      ))}
-    </div>
+    <StatStrip
+      items={["Rating", "New solves", "Hardest", "This week"].map((label) => ({
+        label,
+        value: <StatValuePlaceholder />,
+        note: <NotePlaceholder />,
+      }))}
+    />
   </div>
 );
 
@@ -69,14 +66,18 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
   <>
     {/* Masthead */}
     <div className="border-b border-rule px-5 pb-7 pt-8">
-      <div className="mb-4 h-[22px] sm:h-[11px]">
+      <div className="mb-4 h-[11px]">
         <Bar className="h-3 w-60" />
       </div>
-      <Bar className="h-[2.1rem] w-[380px] max-w-full sm:h-[3.325rem]" />
+      <Bar className="h-[2.24rem] w-[380px] max-w-full sm:h-[3.92rem]" />
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Bar className="h-[19px] w-20" />
         <Bar className="h-4 w-32" />
         <Bar className="h-4 w-24" />
+        <div className="flex gap-2 max-sm:basis-full sm:ml-auto">
+          <Bar className="h-11 w-24 md:h-10" />
+          <Bar className="h-11 w-28 md:h-10" />
+        </div>
       </div>
       <div className="mt-7 border-l-2 border-hair py-5 pl-6 pr-5">
         <div className={VERDICT_BOX}>
@@ -97,14 +98,12 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
     <SinceStripSkeleton />
 
     {/* Stat strip */}
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
-          <Bar className="mb-2.5 h-[11px] w-20" />
-          <StatValuePlaceholder />
-        </div>
-      ))}
-    </div>
+    <StatStrip
+      items={["Solved, all time", "Submissions", "AC rate", "Best rank", "Avg change"].map((label) => ({
+        label,
+        value: <StatValuePlaceholder />,
+      }))}
+    />
 
     {/* Rating curve + stand meters */}
     <div className="flex flex-col border-b border-rule xl:flex-row">
