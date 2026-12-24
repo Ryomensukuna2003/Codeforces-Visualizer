@@ -23,8 +23,7 @@ export default function ErrorPage({
       <PageHeader eyebrow="Error" title="This page broke" />
       <div className="px-5 py-10">
         <p className="max-w-[62ch] text-body text-muted-foreground">
-          Something failed while the page was drawn. Your handle and your stored
-          data are not affected.
+          Something failed while the page was drawn.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Button
@@ -40,6 +39,18 @@ export default function ErrorPage({
           >
             Go to the overview
           </Link>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.removeItem("cfstats.handle");
+              } catch {}
+              window.location.assign("/");
+            }}
+            className="text-body text-foreground underline underline-offset-4 max-md:flex max-md:min-h-[44px] max-md:items-center"
+          >
+            Clear stored handle
+          </button>
         </div>
       </div>
     </>
