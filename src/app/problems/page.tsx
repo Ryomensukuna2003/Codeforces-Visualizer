@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric, useStore } from "@/components/Providers/fetchAPI";
+import { countMetric, PartFailed, useStore } from "@/components/Providers/fetchAPI";
 import { Problem, ProblemStatistics, CombinedData } from "@/app/types";
 import {
   FigCaption,
@@ -55,7 +55,7 @@ export default function ProblemsPage() {
   const [tagsSeeded, setTagsSeeded] = useState(activeTags.length > 0);
 
   const { Attempted, username } = useUsernameStore() as { Attempted: string[]; username: string };
-  const { allSubmissionsData, userInfoData } = useStore() as any;
+  const { allSubmissionsData, userInfoData, partError } = useStore() as any;
   // Bumped by the retry button. `load` lives inside the effect, so re-running the
   // effect is the only way to call it again.
   const [reloadKey, setReloadKey] = useState(0);
@@ -396,6 +396,10 @@ export default function ProblemsPage() {
             Try again
           </button>
         </div>
+      ) : partError?.status && !allSubmissionsData ? (
+        <Notice>
+          <PartFailed text="Submissions did not load." />
+        </Notice>
       ) : submissionsPending || profilePending || seedPending ? (
         <Notice>Reading Codeforces…</Notice>
       ) : visible.length ? (

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { useStore } from "@/components/Providers/fetchAPI";
+import { PartFailed, useStore } from "@/components/Providers/fetchAPI";
 import {
   FigCaption,
   Notice,
@@ -50,7 +50,7 @@ interface ProblemSummary {
 const FALLBACK_DURATION = 7200;
 
 export default function AnalysisPage() {
-  const { allRating, allSubmissionsData, contestData, userInfoData } = useStore() as any;
+  const { allRating, allSubmissionsData, contestData, userInfoData, partError } = useStore() as any;
 
   const [contests, setContests] = useState<RatingEntry[]>([]);
   const [selectedContest, setSelectedContest] = useState<RatingEntry | null>(null);
@@ -334,6 +334,14 @@ export default function AnalysisPage() {
 
       {typeof userInfoData === "string" && !(allSubmissionsData?.result && allRating?.result) ? (
         <Notice>{loadFailureText(userInfoData)}</Notice>
+      ) : partError?.rating && !allRating?.result ? (
+        <Notice>
+          <PartFailed text="Rating history did not load." />
+        </Notice>
+      ) : partError?.status && !allSubmissionsData?.result ? (
+        <Notice>
+          <PartFailed text="Submissions did not load." />
+        </Notice>
       ) : !selectedContest ? (
         <Notice>Pick any rated contest above to see where the round went.</Notice>
       ) : !allSubmissionsData?.result ? (

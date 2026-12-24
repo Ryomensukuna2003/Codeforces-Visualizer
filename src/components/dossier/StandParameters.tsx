@@ -135,12 +135,15 @@ export function StandParameters({
   data,
   contests = [],
   loading,
+  contestsFailed = false,
 }: {
   data: StandRadarDatum[];
   /** Every scheduled contest, soonest first. The first one is the headline. `null` means still loading. */
   contests?: UpcomingContest[] | null;
   /** Metrics whose data has not arrived. They keep their name and show a placeholder meter. */
   loading?: string[];
+  /** The contest list request failed. */
+  contestsFailed?: boolean;
 }) {
   // A live countdown needs a ticking clock; one minute is fine at this precision.
   const [now, setNow] = React.useState<number | null>(null);
@@ -189,7 +192,9 @@ export function StandParameters({
       <div className="border-t border-hair">
         <div className="flex items-center justify-between gap-3 px-5 py-3">
           <Label className="shrink-0 whitespace-nowrap">Next contest</Label>
-          {contests === null ? (
+          {contestsFailed ? (
+            <span className="text-meta text-faint">could not load</span>
+          ) : contests === null ? (
             <span className="flex h-[1.35em] items-center text-meta">
               <Bar className="h-3 w-28" />
             </span>
@@ -211,7 +216,7 @@ export function StandParameters({
         </div>
 
         <div className="flex min-h-[34px] items-center gap-x-4 border-t border-hair px-5 max-md:min-h-[45px]">
-          {contests === null ? (
+          {contestsFailed ? null : contests === null ? (
             <Bar className="h-3 w-40" />
           ) : nextContest?.id !== undefined ? (
             <>
@@ -241,7 +246,9 @@ export function StandParameters({
           )}
         </div>
 
-        {contests === null ? (
+        {contestsFailed ? (
+          <div className={secondRow} />
+        ) : contests === null ? (
           <div className={secondRow}>
             <Bar className="h-3 w-24" />
           </div>

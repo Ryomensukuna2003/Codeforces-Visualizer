@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { TTL, cachedGet, clearApiCache, getJson, type CachedResult } from "@/lib/api-cache";
 
+export type PartError = { status?: true; rating?: true; contests?: true };
+
 /**
  * Fire-and-forget: analytics must never be able to fail a page load, so this
  * swallows everything. `keepalive` lets it finish if the page is closing.
@@ -23,14 +25,20 @@ let latestRun = 0;
 let loadedHandle: string | null = null;
 
 /** The oldest cache stamp, or null when any part came from the network. */
-const asOf = (parts: CachedResult<unknown>[]): number | null => {
-  const stamps = parts.map((p) => p.cachedAt).filter((t): t is number => typeof t === "number");
-  return stamps.length === parts.length ? Math.min(...stamps) : null;
+const asOf = (parts: (CachedResult<unknown> | null)[]): number | null => {
+  const loaded = parts.filter((p): p is CachedResult<unknown> => p !== null);
+  const stamps = loaded.map((p) => p.cachedAt).filter((t): t is number => typeof t === "number");
+  return loaded.length > 0 && stamps.length === loaded.length ? Math.min(...stamps) : null;
 };
 
 export const useStore = create(
   devtools((set) => ({
     userInfoData: null,
+    /** Parts that failed while the profile loaded; the string in `userInfoData` means the profile failed. */
+    partError: {} as PartError,
+    retry: () => {
+      if (loadedHandle) void (useStore as any).getState().fetchData(loadedHandle, true);
+    },
     allSubmissionsData: null,
     allRating: null,
     contestData: null,
@@ -50,8 +58,10 @@ export const useStore = create(
       loadedHandle = username;
       // A different handle must not show the previous one's numbers while its
       // own data arrives piece by piece.
+      const parts: PartError = {};
       set({
         isLoading: true,
+        partError: {},
         ...(switching && {
           userInfoData: null,
           allSubmissionsData: null,
@@ -68,20 +78,30 @@ export const useStore = create(
           TTL.profile,
           force
         );
-        const rating = cachedGet(
-          `https://codeforces.com/api/user.rating?handle=${username}`,
-          TTL.profile,
-          force
+        // A failed part resolves to null and is recorded, so it cannot replace a
+        // profile that already rendered.
+        const part = (key: keyof PartError, request: Promise<CachedResult<any>>) =>
+          request.catch((error) => {
+            console.error(`Failed to fetch ${key}:`, error);
+            parts[key] = true;
+            if (current()) set({ partError: { ...parts } });
+            return null;
+          });
+        const rating = part(
+          "rating",
+          cachedGet(`https://codeforces.com/api/user.rating?handle=${username}`, TTL.profile, force)
         );
-        const submissions = cachedGet(
-          `https://codeforces.com/api/user.status?handle=${username}&from=1`,
-          TTL.profile,
-          force
+        const submissions = part(
+          "status",
+          cachedGet(
+            `https://codeforces.com/api/user.status?handle=${username}&from=1`,
+            TTL.profile,
+            force
+          )
         );
-        const contests = cachedGet(
-          "https://codeforces.com/api/contest.list?gym=false",
-          TTL.contests,
-          force
+        const contests = part(
+          "contests",
+          cachedGet("https://codeforces.com/api/contest.list?gym=false", TTL.contests, force)
         );
         // The feed and the contest list are the same for every handle, so they
         // are stored even when this run has ended or been replaced.
@@ -96,12 +116,12 @@ export const useStore = create(
           if (!current()) return;
           set({
             userInfoData: info.data,
-            allRating: history.data,
+            ...(history && { allRating: history.data }),
             fetchedAt: asOf([info, history]) ?? Date.now(),
           });
         });
-        submissions.then((s) => current() && set({ allSubmissionsData: s.data }), () => {});
-        contests.then((c) => set({ contestData: c.data }), () => {});
+        submissions.then((s) => s && current() && set({ allSubmissionsData: s.data }));
+        contests.then((c) => c && set({ contestData: c.data }));
 
         const [info, subs, history] = await Promise.all([
           userInfo,
@@ -123,7 +143,7 @@ export const useStore = create(
         // Without it those two counters are a raw failure count with no scale:
         // twelve unreachables is either a bad afternoon or a total outage, and
         // there was no way to tell which.
-        countMetric("overview:loaded");
+        countMetric(Object.keys(parts).length ? "fetch:unreachable" : "overview:loaded");
       } catch (error) {
         if (!current()) return;
         // End this run, so a slower answer from it cannot replace the error.
@@ -145,3 +165,20 @@ export const useStore = create(
     },
   }))
 );
+
+/** What a page shows where a failed part would have drawn; the button refetches everything. */
+export function PartFailed({ text, className }: { text: string; className?: string }) {
+  const retry = useStore((s: any) => s.retry) as () => void;
+  return (
+    <div className={className ?? "flex flex-col items-center gap-3"}>
+      <p>{text}</p>
+      <button
+        type="button"
+        onClick={retry}
+        className="border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
