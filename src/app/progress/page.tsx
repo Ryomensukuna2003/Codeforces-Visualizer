@@ -65,7 +65,7 @@ const monthName = (p: Period) =>
 const periodLabel = (p: Period) => (p.month === null ? String(p.year) : `${monthName(p)} ${p.year}`);
 
 const STRIP_LABELS = ["Rating", "New solves", "Hardest", "Submissions", "Contests", "Active days"];
-const RHYTHM_LABELS = ["This week", "Current streak", "Longest streak", "Streak days"];
+const RHYTHM_LABELS = ["This week", "Current streak", "Longest streak", "Accepted days"];
 const MONTH_SECTION_MIN = "min-h-[820px]";
 const RATING_SECTION_MIN = "min-h-[560px]";
 const RHYTHM_ASIDE = "a streak day has at least one accepted submission";
@@ -97,49 +97,6 @@ const cell = (v: unknown, percent?: boolean) =>
   isNum(v) ? `${Math.round(v)}${percent ? "%" : ""}` : "—";
 
 type RecordState = { handle: string; failed: boolean; rows: HistoryRow[] };
-
-function WindowTabs({
-  value,
-  onChange,
-  ready,
-  hasBaseline,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  ready: boolean;
-  hasBaseline: boolean;
-}) {
-  return (
-    <div className="flex border border-field">
-      {WINDOW_TABS.map((opt, i) => {
-        const isBaseline = opt === BASELINE_TAB;
-        const disabled = !ready || (isBaseline && !hasBaseline);
-        return (
-          <button
-            key={opt}
-            type="button"
-            disabled={disabled}
-            title={isBaseline && ready && !hasBaseline ? "Available after your first visit is recorded." : undefined}
-            onClick={() => onChange(opt)}
-            aria-pressed={opt === value}
-            className={cn(
-              "px-3 py-2 text-meta transition-colors max-md:min-h-[44px]",
-              isBaseline && "min-w-[11ch]",
-              i > 0 && "border-l border-field",
-              disabled
-                ? "cursor-not-allowed text-faint"
-                : opt === value
-                  ? "bg-foreground font-medium text-background"
-                  : "text-muted-foreground hover:bg-rowhover hover:text-foreground"
-            )}
-          >
-            {opt}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 const TH_CLASS = "px-2 py-2.5 text-right text-label font-medium uppercase text-faint first:pl-5 first:text-left last:pr-5";
 const TD_CLASS = "px-2 py-3 text-right font-mono text-meta tabular-nums first:pl-5 first:text-left last:pr-5";
@@ -183,7 +140,7 @@ export default function ProgressPage() {
 
   const baselineSec = baseline.baselineSec;
   const baselineReady = baseline.status === "ready" && baselineSec !== null;
-  const selected = windowChoice === BASELINE_TAB && !baselineReady ? "30 days" : (windowChoice ?? "30 days");
+  const selected = windowChoice && (windowChoice !== BASELINE_TAB || baselineReady) ? windowChoice : baselineReady ? BASELINE_TAB : "30 days";
   const isBaselineWindow = baselineReady && selected === BASELINE_TAB;
 
   const windowFrom = useMemo(() => {
@@ -271,6 +228,7 @@ export default function ProgressPage() {
   }, [full]);
 
   const submissionsFailed = Boolean(partError?.status) && !rawSubs;
+  const tabsReady = full && baseline.status === "ready";
   const showTabs = hasHandle && !storeFailed && !submissionsFailed;
 
   const header = (
@@ -280,11 +238,12 @@ export default function ProgressPage() {
       intro="How a Codeforces handle changes over time. Problems solved in each month and how many were above the current rating, the solved count at every problem rating, practice streaks, and what changed since the last visit."
       actions={
         showTabs ? (
-          <WindowTabs
-            value={selected}
+          <BoxTabs
+            options={WINDOW_TABS}
+            value={selected as (typeof WINDOW_TABS)[number]}
             onChange={setWindowChoice}
-            ready={full && baseline.status === "ready"}
-            hasBaseline={baselineReady}
+            disabled={tabsReady ? (baselineReady ? [] : [BASELINE_TAB]) : WINDOW_TABS}
+            titles={{ [BASELINE_TAB]: "Available after your first visit is recorded." }}
           />
         ) : null
       }
@@ -319,7 +278,7 @@ export default function ProgressPage() {
       <>
         {header}
         <Notice>
-          <PartFailed text="Submissions did not load." className="flex flex-col items-start gap-3" />
+          <PartFailed text="Submissions did not load." />
         </Notice>
       </>
     );
@@ -376,7 +335,7 @@ export default function ProgressPage() {
       note: win.hardest
         ? `${win.hardest.contestId ?? ""}${win.hardest.index ?? ""}`
         : win.solved > 0 && win.rated === 0
-          ? "ratings not published yet"
+          ? "unrated problems only"
           : "no rated solve",
     },
     {
@@ -414,7 +373,7 @@ export default function ProgressPage() {
           ? "no solve yet"
           : `ended ${shortDate(streak.longestEndSec)}`,
     },
-    { label: "Streak days", value: streakDays, note: `of ${win.windowDays}` },
+    { label: "Accepted days", value: streakDays, note: `of ${win.windowDays}` },
   ];
 
   const noSubmissions = subs.length === 0;
@@ -441,7 +400,7 @@ export default function ProgressPage() {
 
       {ratingFailed ? (
         <Notice>
-          <PartFailed text="Rating history did not load." className="flex flex-col items-start gap-3" />
+          <PartFailed text="Rating history did not load." />
         </Notice>
       ) : null}
 
@@ -551,7 +510,7 @@ export default function ProgressPage() {
                     key={label}
                     aria-label={`${label}: ${row.count} solved${mine ? ", your rating" : ""}`}
                     className={cn(
-                      "flex items-center gap-3 border-b border-l-2 border-b-hair py-2 pl-[18px] pr-5 last:border-b-0",
+                      "flex items-center gap-3 border-b border-l border-b-hair py-2 pl-[19px] pr-5 last:border-b-0",
                       mine ? "border-l-foreground" : "border-l-transparent"
                     )}
                   >
