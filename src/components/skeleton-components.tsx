@@ -109,6 +109,7 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
         <Bar className="h-3 w-28" />
       </div>
       <div className="px-5 pb-6 pt-4">
+        <div className="mb-3 min-h-[1.35em] text-meta" />
         <Bar className="h-[38px] w-56" />
       </div>
     </div>
