@@ -23,8 +23,6 @@ export const countMetric = (name: string) => postQuietly("/api/metric", { name }
 /** Bumped by every fetchData call, so a slow answer to an older call is dropped. */
 let latestRun = 0;
 let loadedHandle: string | null = null;
-/** One retry at a time; a new load cancels it, a retry never cancels a load. */
-let retryInFlight = false;
 
 const FEED_URL = "https://codeforces.com/api/recentActions?maxCount=100";
 
@@ -53,7 +51,7 @@ export const useStore = create(
     partError: {} as PartError,
     /** Refetches only the parts in `partError`; a failed profile refetches everything. */
     retry: async () => {
-      if (!loadedHandle || retryInFlight) return;
+      if (!loadedHandle || get().retrying) return;
       const username = loadedHandle;
       const state = get();
       const failed = (Object.keys(state.partError ?? {}) as (keyof PartError)[]).filter(
@@ -65,7 +63,6 @@ export const useStore = create(
       }
       const load = latestRun;
       const current = () => load === latestRun;
-      retryInFlight = true;
       // A part stays marked failed until its retry lands, so pages keep showing
       // the failure (with "Trying again…") rather than an empty state.
       set({ retrying: true });
@@ -84,12 +81,13 @@ export const useStore = create(
           }
         })
       );
-      // A newer load (or its failure) has already reset the flags.
+      // A newer load (or its failure) has already reset the flag.
       if (!current()) return;
-      retryInFlight = false;
       set({ retrying: false });
-      // The shared contest list says nothing about how fresh the handle's data is.
-      if (!Object.keys(get().partError).length && failed.some((key) => key !== "contests")) {
+      // Fresh means the handle's own parts, with no load still running; the
+      // shared contest list says nothing about the handle's data.
+      const { isLoading, partError } = get();
+      if (!isLoading && !partError.rating && !partError.status && failed.some((key) => key !== "contests")) {
         set({ fetchedAt: Date.now() });
       }
     },
@@ -125,8 +123,6 @@ export const useStore = create(
       // A different handle must not show the previous one's numbers while its
       // own data arrives piece by piece.
       const parts: PartError = {};
-      // A retry still running belongs to the load this one replaces.
-      retryInFlight = false;
       set({
         isLoading: true,
         partError: {},
@@ -191,7 +187,7 @@ export const useStore = create(
           // Drives the dossier masthead's "updated N min ago" eyebrow.
           // The contest list is shared and kept from before, so only the
           // handle's own parts decide whether this load is complete.
-          ...(!parts.rating && !parts.status && { fetchedAt: stamp ?? Date.now() }),
+          ...(!get().partError.rating && !get().partError.status && { fetchedAt: stamp ?? Date.now() }),
           isLoading: false,
         });
         // The denominator for `fetch:invalid-handle` and `fetch:unreachable`.
@@ -202,9 +198,8 @@ export const useStore = create(
       } catch (error) {
         if (!current()) return;
         // End this run, so a slower answer from it cannot replace the error.
-        // That also ends any retry, which can no longer clear its own flags.
+        // That also ends any retry, which can no longer clear its own flag.
         latestRun++;
-        retryInFlight = false;
         console.error("Failed to fetch data:", error);
         // Codeforces answers a bad handle with 400 and a `comment` naming it.
         // Anything else — offline, DNS, a Codeforces outage, a 5xx — is not the
