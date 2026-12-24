@@ -6,8 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric } from "@/components/Providers/fetchAPI";
-import { useToast } from "@/hooks/use-toast";
 import { cachedGet, TTL } from "@/lib/api-cache";
+import { HANDLE_RE } from "@/lib/analytics";
 import { cn, reachFloor } from "@/lib/utils";
 import {
   buildH2HVerdict,
@@ -66,8 +66,30 @@ async function loadHandle(handle: string): Promise<Payloads> {
   return { info: info.data, subs: subs.data, rating: rating.data };
 }
 
+const actionButton =
+  "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
+
+type Problem = { text: string; retry: boolean };
+
+function idleText(a: string, b: string): string {
+  if (!a && !b) return "Enter two handles.";
+  return `Add a second handle to compare with ${a || b}.`;
+}
+
+function writeCompareUrl(a: string, b: string, onScreen: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("vs", b);
+  if (onScreen && a.toLowerCase() === onScreen.toLowerCase()) url.searchParams.delete("you");
+  else url.searchParams.set("you", a);
+  window.history.replaceState(null, "", url);
+}
+
+function validHandle(value: string | null | undefined): string {
+  const v = value?.trim() ?? "";
+  return HANDLE_RE.test(v) ? v : "";
+}
+
 export default function ComparePage() {
-  const { toast } = useToast();
   const { username } = useUsernameStore() as { username: string };
 
   const [user1, setUser1] = useState("");
@@ -75,80 +97,114 @@ export default function ComparePage() {
   const [you, setYou] = useState<Payloads | null>(null);
   const [rival, setRival] = useState<Payloads | null>(null);
   const [isfetching, setisfetching] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [tab, setTab] = useState<ContestTab>("Recent");
   const [page, setPage] = useState(1);
   const [from, setFrom] = useState(800);
   const [to, setTo] = useState(1100);
 
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    const persist = (useUsernameStore as any).persist;
+    if (!persist || persist.hasHydrated()) {
+      setHydrated(true);
+      return;
+    }
+    return persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+
+  useEffect(() => {
+    if (copy === "idle") return;
+    const id = setTimeout(() => setCopy("idle"), 2000);
+    return () => clearTimeout(id);
+  }, [copy]);
+
   // The sidebar's "add a rival" lands here — start from the handle already in view.
   useEffect(() => {
+    if (!hydrated) return;
     setUser1((prev) => prev || username);
-  }, [username]);
+  }, [username, hydrated]);
 
-  const compare = async () => {
+  const run = async (a: string, b: string, fromUrl = false) => {
     setYou(null);
     setRival(null);
     setPage(1);
+    setProblem(null);
 
-    const a = user1.trim();
-    const b = user2.trim();
     if (!a || !b) {
-      toast({
-        variant: "destructive",
-        title: "Set both handles",
-        description: "Enter a handle on each side to score the head-to-head.",
-      });
+      setProblem({ text: idleText(a, b), retry: false });
       return;
     }
     // Case-insensitive: the old check let `Yzm007` against `yzm007` through and
     // rendered a perfect tie in every cell.
     if (a.toLowerCase() === b.toLowerCase()) {
-      toast({
-        variant: "destructive",
-        title: "Same handle twice",
-        description: "Pick two different handles.",
-      });
+      setProblem({ text: "Enter two different handles.", retry: false });
       return;
     }
 
+    if (fromUrl) countMetric("compare:url");
     setisfetching(true);
     try {
-      // Both sides at once. The old page awaited them one after the other.
       const [ya, rb] = await Promise.all([
         loadHandle(a).catch((e) => Promise.reject(Object.assign(e, { handle: a }))),
         loadHandle(b).catch((e) => Promise.reject(Object.assign(e, { handle: b }))),
       ]);
       setYou(ya);
       setRival(rb);
+      writeCompareUrl(a, b, username);
       countMetric("compare:completed");
     } catch (error) {
-      // `cachedGet` throws `{ status, comment }`, not an axios error — reading
-      // `error.response.status` here would silently stop the "no such handle"
-      // toast from ever firing.
+      // `cachedGet` throws `{ status, comment }`, not an axios error.
       const status = (error as any)?.status;
       const comment: string = (error as any)?.comment ?? "";
       const who = (error as any)?.handle;
       const badHandle = status === 400 || /handle|not found/i.test(comment);
-      // `compare:failed` has been in METRICS since it was written and nothing
-      // ever fired it, so this route has reported nothing about itself at all.
       countMetric("compare:failed");
-      toast({
-        variant: "destructive",
-        title: badHandle ? "No such handle" : "Could not reach Codeforces",
-        description: badHandle
-          ? `Codeforces has no user called ${who}. Check the spelling.`
-          : "Nothing wrong with these handles — try again in a minute.",
+      setProblem({
+        text: badHandle
+          ? `Codeforces has no user named ${who}. Check the spelling.`
+          : `Codeforces did not answer for ${who}. Try again in a minute.`,
+        retry: true,
       });
     } finally {
       setisfetching(false);
     }
   };
 
+  const compare = () => run(user1.trim(), user2.trim());
+
+  const autoRan = React.useRef(false);
+  useEffect(() => {
+    if (autoRan.current || !hydrated) return;
+    autoRan.current = true;
+    const p = new URLSearchParams(window.location.search);
+    const vs = validHandle(p.get("vs"));
+    if (!vs) return;
+    const a = validHandle(p.get("you")) || validHandle(p.get("handle")) || validHandle(username);
+    if (!a) return;
+    setUser1(a);
+    setUser2(vs);
+    run(a, vs, true);
+  }, [hydrated]);
+
   const swap = () => {
     setUser1(user2);
     setUser2(user1);
     setYou(rival);
     setRival(you);
+    const a = rival?.info?.result?.[0]?.handle;
+    const b = you?.info?.result?.[0]?.handle;
+    if (a && b) writeCompareUrl(a, b, username);
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopy("copied");
+    } catch {
+      setCopy("failed");
+    }
   };
 
   /* Derived ------------------------------------------------------------- */
@@ -222,7 +278,7 @@ export default function ComparePage() {
 
   const loaded = Boolean(profiles.you && profiles.rival);
   const handleInput =
-    "w-full bg-transparent font-display text-stat font-bold text-foreground placeholder:text-faint";
+    "min-h-[44px] w-full bg-transparent font-display text-stat font-bold text-foreground placeholder:font-normal placeholder:text-faint";
 
   /** One line of raw profile per side — the six mirrored bars, compressed. */
   const profileLine = (p: any, payload: Payloads | null, count: number) =>
@@ -242,17 +298,7 @@ export default function ComparePage() {
       <PageHeader
         eyebrow="Head to head"
         title="Compare"
-        intro="Score any two Codeforces handles head to head: who finished ahead in every contest you both entered, how the rating gap moved between you, which topics they have solved and you have not, and which of those problems sit inside your current range."
-        actions={
-          <button
-            type="button"
-            onClick={compare}
-            disabled={isfetching}
-            className="bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50 max-md:min-h-[44px]"
-          >
-            {isfetching ? "Fetching…" : "Compare"}
-          </button>
-        }
+        intro="Two handles, head to head: who finished ahead in shared contests, how the rating gap moved, and what one has solved that the other has not."
       />
 
       {/* Handles -------------------------------------------------------- */}
@@ -265,7 +311,7 @@ export default function ComparePage() {
             <input
               id="user1"
               value={user1}
-              placeholder="your handle"
+              placeholder="handle"
               onChange={(e) => setUser1(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && compare()}
               className={handleInput}
@@ -284,7 +330,7 @@ export default function ComparePage() {
           type="button"
           onClick={swap}
           aria-label="Swap the two handles"
-          className="flex w-full shrink-0 items-center justify-center border-hair py-3 transition-colors hover:bg-rowhover sm:w-[190px] sm:border-r sm:py-0"
+          className="flex min-h-[44px] w-full shrink-0 items-center justify-center border-hair py-3 transition-colors hover:bg-rowhover sm:w-[190px] sm:border-r sm:py-0"
         >
           <ArrowRightLeft className="h-5 w-5 text-faint" />
         </button>
@@ -297,7 +343,7 @@ export default function ComparePage() {
             <input
               id="user2"
               value={user2}
-              placeholder="their handle"
+              placeholder="handle"
               onChange={(e) => setUser2(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && compare()}
               className={handleInput}
@@ -310,12 +356,39 @@ export default function ComparePage() {
           </div>
           {profileLine(profiles.rival, rival, diff.theirs)}
         </div>
+
+        <div className="flex border-t border-hair sm:w-[190px] sm:border-l sm:border-t-0">
+          <button
+            type="button"
+            onClick={compare}
+            disabled={isfetching}
+            className="min-h-[44px] w-full bg-foreground px-3.5 py-2.5 text-meta text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            {isfetching ? "Reading…" : "Compare"}
+          </button>
+        </div>
       </div>
 
       {!loaded ? (
-        <Notice>
-          {isfetching ? "Reading both histories…" : "Enter two handles to score the head-to-head."}
-        </Notice>
+        problem ? (
+          <div role="alert">
+            <Notice
+              action={
+                problem.retry ? (
+                  <button type="button" onClick={compare} className={actionButton}>
+                    Try again
+                  </button>
+                ) : undefined
+              }
+            >
+              {problem.text}
+            </Notice>
+          </div>
+        ) : (
+          <Notice>
+            {isfetching ? "Reading both histories…" : idleText(user1.trim(), user2.trim())}
+          </Notice>
+        )
       ) : (
         <>
           {/* The verdict — same treatment as the overview's -------------- */}
@@ -341,6 +414,12 @@ export default function ComparePage() {
                   )
                 )}
               </p>
+              <button type="button" onClick={copyLink} className={cn(actionButton, "mt-4 min-w-[120px]")}>
+                {copy === "copied" ? "Link copied" : copy === "failed" ? "Copy failed" : "Copy link"}
+              </button>
+              <span role="status" className="sr-only">
+                {copy === "copied" ? "Link copied" : copy === "failed" ? "Copy failed" : ""}
+              </span>
             </div>
           </div>
 
@@ -431,7 +510,9 @@ export default function ComparePage() {
               </Table>
             </>
           ) : (
-            <Notice>These two have never been in the same rated contest.</Notice>
+            <Notice>
+              {profiles.you?.handle} and {profiles.rival?.handle} have no rated contest in common.
+            </Notice>
           )}
 
           {/* Tag ledger --------------------------------------------------- */}
