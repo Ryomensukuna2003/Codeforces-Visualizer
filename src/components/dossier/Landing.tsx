@@ -4,6 +4,7 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { FloatingLabelInput } from "@/components/ui/floating-label-input";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { countMetric } from "@/components/Providers/fetchAPI";
 import { NAV } from "@/lib/dossier";
 import { Label } from "./primitives";
 
@@ -21,6 +22,8 @@ import { Label } from "./primitives";
  * and every `PageHeader` already use, because this is the same document's cover
  * rather than a different kind of page.
  */
+const EXAMPLES = ["tourist", "Benq"];
+
 export function Landing() {
   const { setUsername } = useUsernameStore() as unknown as {
     setUsername: (username: string) => void;
@@ -58,7 +61,7 @@ export function Landing() {
         <FloatingLabelInput
           id="landing-handle"
           label="Handle"
-          className="block caret-primary"
+          className="block caret-primary max-md:min-h-[44px]"
           style={{ caretShape: "block" } as React.CSSProperties}
           type="text"
           autoComplete="off"
@@ -69,13 +72,29 @@ export function Landing() {
         />
         <Button
           type="submit"
-          className="mt-5 w-full bg-primary text-primary-foreground sm:w-auto"
+          className="mt-5 w-full bg-primary text-primary-foreground max-md:min-h-[44px] sm:w-auto"
         >
           View dossier
         </Button>
         <p className="mt-3 text-meta text-faint">
           No account, no sign-up. Everything is read from the public Codeforces
           API in your browser.
+        </p>
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 text-meta text-muted-foreground">
+          <span>No handle yet? Open an example:</span>
+          {EXAMPLES.map((example) => (
+            <button
+              key={example}
+              type="button"
+              onClick={() => {
+                countMetric("landing:example");
+                setUsername(example);
+              }}
+              className="underline underline-offset-4 max-md:min-h-[44px]"
+            >
+              {example}
+            </button>
+          ))}
         </p>
       </form>
 
