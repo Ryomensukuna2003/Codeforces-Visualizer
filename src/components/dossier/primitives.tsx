@@ -93,7 +93,7 @@ export function PageHeader({
           <Label caps className="mb-3 block font-display">
             {eyebrow}
           </Label>
-          <h1 className="font-display text-title font-bold text-foreground">{title}</h1>
+          <h1 className="font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance]">{title}</h1>
         </div>
         {actions ? (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
