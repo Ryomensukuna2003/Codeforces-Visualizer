@@ -319,6 +319,8 @@ const tl = (t) => t * 86400;
     longest: 0,
     longestEndSec: null,
     longestRunning: false,
+    lastSolveDay: null,
+    currentStartDay: null,
     days30: 0,
   });
 
