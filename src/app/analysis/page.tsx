@@ -261,9 +261,12 @@ export default function AnalysisPage() {
           </SelectTrigger>
           <SelectContent className="rounded-none">
             {contests.map((c) => (
-              <SelectItem key={c.contestId} value={String(c.contestId)}>
+              <SelectItem
+                key={c.contestId}
+                value={String(c.contestId)}
+                aside={<span className="ml-3 text-faint">{longDate(c.ratingUpdateTimeSeconds)}</span>}
+              >
                 {c.contestName}
-                <span className="ml-3 text-faint">{longDate(c.ratingUpdateTimeSeconds)}</span>
               </SelectItem>
             ))}
           </SelectContent>
