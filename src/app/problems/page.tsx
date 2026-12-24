@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric, PartFailed, useStore } from "@/components/Providers/fetchAPI";
+import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import { Problem, ProblemStatistics, CombinedData } from "@/app/types";
 import {
   FigCaption,
@@ -19,6 +19,7 @@ import {
   THead,
   TagList,
   rowClass,
+  PartFailed,
 } from "@/components/dossier/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { eyebrowFor, group, ladderWindow, ratingText, rungBarHeight, wallFor } from "@/lib/dossier";

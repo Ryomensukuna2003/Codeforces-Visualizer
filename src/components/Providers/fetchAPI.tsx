@@ -198,20 +198,3 @@ export const useStore = create(
     },
   }))
 );
-
-/** What a page shows where a failed part would have drawn; the button refetches everything. */
-export function PartFailed({ text, className }: { text: string; className?: string }) {
-  const retry = useStore((s: any) => s.retry) as () => void;
-  return (
-    <div className={className ?? "flex flex-col items-center gap-3"}>
-      <p>{text}</p>
-      <button
-        type="button"
-        onClick={retry}
-        className="border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]"
-      >
-        Try again
-      </button>
-    </div>
-  );
-}

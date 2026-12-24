@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { PartFailed, useStore } from "@/components/Providers/fetchAPI";
+import { useStore } from "@/components/Providers/fetchAPI";
 import {
   FigCaption,
   Notice,
   StatStrip,
   TagChip,
+  PartFailed,
 } from "@/components/dossier/primitives";
 import { clock, eyebrowFor, group, hourClock, loadFailureText, longDate, signed, verdictShort } from "@/lib/dossier";
 import { timeCostPerTag } from "@/lib/utils";

@@ -51,7 +51,7 @@ jobs:
 
       - name: Checks
         run: |
-          for t in cn verdict analytics feedback compare ladder progress visits calendar; do
+          for t in cn verdict analytics feedback compare ladder progress visits calendar dossier; do
             echo "--- $t"
             node "src/lib/$t.test.mjs"
           done

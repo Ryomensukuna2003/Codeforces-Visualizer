@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { PartFailed, useStore } from "@/components/Providers/fetchAPI";
+import { useStore } from "@/components/Providers/fetchAPI";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { HeatMapGraph } from "@/components/ui/HeatMap";
 import {
@@ -26,6 +26,7 @@ import {
   THead,
   TagList,
   rowClass,
+  PartFailed,
 } from "@/components/dossier/primitives";
 import {
   VERDICT_FILTERS,

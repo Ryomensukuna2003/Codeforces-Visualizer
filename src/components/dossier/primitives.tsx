@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
+import { useStore } from "@/components/Providers/fetchAPI";
 
 /**
  * Shared dossier chrome.
@@ -530,6 +531,19 @@ export function EmptyOrLoading({
 
 const actionButton =
   "border border-field px-3.5 py-2.5 text-meta text-muted-foreground transition-colors hover:bg-rowhover hover:text-foreground max-md:min-h-[44px]";
+
+/** Shown where a failed part would have drawn; Try again refetches only the failed parts. */
+export function PartFailed({ text, className }: { text: string; className?: string }) {
+  const retry = useStore((s: any) => s.retry) as () => void;
+  return (
+    <div className={className ?? "flex flex-col items-center gap-3"}>
+      <p>{text}</p>
+      <button type="button" onClick={retry} className={actionButton}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 function NoHandle() {
   const { setUsernamePopupisopen } = useUsernameStore() as unknown as {

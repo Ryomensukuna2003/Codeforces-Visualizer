@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
-import { countMetric, PartFailed, useStore } from "@/components/Providers/fetchAPI";
+import { countMetric, useStore } from "@/components/Providers/fetchAPI";
 import { useVisitBaseline } from "@/components/dossier/useVisitBaseline";
 import {
   BoxTabs,
@@ -12,6 +12,7 @@ import {
   PageHeader,
   StatStrip,
   type Stat,
+  PartFailed,
 } from "@/components/dossier/primitives";
 import { Skeleton } from "@/components/ui/skeleton";
 import { eyebrowFor, group, loadFailureText, longDate, shortDate, signed } from "@/lib/dossier";
