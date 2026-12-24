@@ -116,7 +116,10 @@ export function Landing() {
 
       <p className="mt-8 max-w-[62ch] text-body text-muted-foreground">
         Type a handle. The page reads that account&apos;s public history from the
-        Codeforces API and says what changed, what is weak and what to solve next.
+        Codeforces API and says what changed, what is weak and what to solve
+        next. It shows the rating curve against the rank bands, every submission
+        by verdict and tag, coverage at each difficulty, and where any
+        individual round went wrong.
       </p>
 
       <div className="mt-8 max-w-[62ch]">
