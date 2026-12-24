@@ -7,6 +7,7 @@ import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { countMetric } from "@/components/Providers/fetchAPI";
 import { HANDLE_RE } from "@/lib/analytics";
 import { NAV } from "@/lib/dossier";
+import { cn } from "@/lib/utils";
 import { Label } from "./primitives";
 
 /**
@@ -23,6 +24,19 @@ import { Label } from "./primitives";
  * and every `PageHeader` already use, because this is the same document's cover
  * rather than a different kind of page.
  */
+function Bold({ accent, children }: { accent?: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "font-display font-bold tabular-nums",
+        accent ? "text-alert" : "text-foreground"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 const EXAMPLES = ["tourist", "Benq"];
 const HANDLE_ERROR =
   "A handle has letters, digits, underscore, dot or hyphen, 24 characters at most.";
@@ -33,11 +47,6 @@ export function Landing() {
   };
   const [handle, setHandle] = React.useState("");
   const [error, setError] = React.useState("");
-  const inputRef = React.useRef<HTMLInputElement>(null);
-
-  React.useEffect(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
-  }, []);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,14 +67,13 @@ export function Landing() {
         Codeforces dossier
       </Label>
 
-      <h1 className="max-w-[18ch] font-display text-title font-bold leading-[1.12] text-foreground [text-wrap:balance] sm:text-display">
+      <h1 className="max-w-[18ch] font-display text-title font-bold text-foreground max-sm:leading-[1.12] [text-wrap:balance] sm:text-display">
         Read your Codeforces record.
       </h1>
 
       <form onSubmit={submit} className="mt-6 max-w-[420px]">
         <FloatingLabelInput
           id="landing-handle"
-          ref={inputRef}
           label="Handle"
           className="block caret-primary max-md:min-h-[44px]"
           style={{ caretShape: "block" } as React.CSSProperties}
@@ -116,21 +124,25 @@ export function Landing() {
 
       <p className="mt-8 max-w-[62ch] text-body text-muted-foreground">
         Type a handle. The page reads that account&apos;s public history from the
-        Codeforces API and says what changed, what is weak and what to solve next.
+        Codeforces API and says what changed, what is weak and what to solve
+        next. It shows the rating curve against the rank bands, every submission
+        by verdict and tag, coverage at each difficulty, and where any
+        individual round went wrong.
       </p>
 
       <div className="mt-8 max-w-[62ch]">
         <Label caps className="mb-3 block font-display">
-          Sample verdict
+          Example verdict
         </Label>
         <div className="border-l-2 border-red-500 bg-background py-5 pl-6 pr-5">
           <p className="text-lead text-foreground [text-wrap:pretty]">
-            Rated 1201, peak 1471. Down 89 in the last 30 days over 6 contests. 17
-            new problems solved. Weakest topic: hashing, 0 of 4 accepted.
+            You are sliding — <Bold accent>-62</Bold> in the last 30 days. Your AC
+            rate is <Bold>71%</Bold> on ≤1400 problems and <Bold accent>23%</Bold>{" "}
+            above it. 7 of your last 12 failed submissions were <Bold>dp</Bold>.
           </p>
         </div>
         <p className="mt-3 text-meta text-faint">
-          Every dossier starts with a verdict like this one, built from the
+          Every dossier opens with a verdict in this form, built from the
           account&apos;s own numbers.
         </p>
       </div>
