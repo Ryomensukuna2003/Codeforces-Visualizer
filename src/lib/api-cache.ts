@@ -11,7 +11,6 @@
  */
 
 const CACHE_NAME = "cf-api-v2";
-const OLD_CACHE_NAMES = ["cf-api-v1"];
 let oldDropped = false;
 /** Written on the cached copy so we can age it out ourselves. */
 const STAMP = "x-cached-at";
@@ -32,7 +31,7 @@ async function openStore(): Promise<Cache | null> {
   try {
     if (!oldDropped) {
       oldDropped = true;
-      for (const name of OLD_CACHE_NAMES) caches.delete(name).catch(() => {});
+      caches.delete("cf-api-v1").catch(() => {});
     }
     return await caches.open(CACHE_NAME);
   } catch {
