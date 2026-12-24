@@ -31,7 +31,7 @@ const rating = (v: unknown) =>
 async function lookup(handle: string): Promise<Answer> {
   try {
     const res = await fetch(
-      `https://codeforces.com/api/user.info?handles=${encodeURIComponent(handle)}`,
+      `https://codeforces.com/api/user.info?handles=${encodeURIComponent(handle)}&lang=en`,
       { cache: "no-store", signal: AbortSignal.timeout(4000) }
     );
     if (res.status === 400) return { facts: null, stable: true };

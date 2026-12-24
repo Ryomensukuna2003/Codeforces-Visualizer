@@ -97,15 +97,23 @@ function fetchText(url: string): Promise<string> {
   return request;
 }
 
+// Without lang, Codeforces picks the language per visitor, so some visitors get
+// Russian rank, problem and contest names inside the English UI.
+export function inEnglish(url: string): string {
+  if (!url.startsWith("https://codeforces.com/api/") || /[?&]lang=/.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}lang=en`;
+}
+
 /**
  * GET `url`, returning a cached copy when it is younger than `ttlMs`.
  * `force` skips the read but still refreshes the stored copy.
  */
 export async function cachedGet<T = any>(
-  url: string,
+  rawUrl: string,
   ttlMs: number,
   force = false
 ): Promise<CachedResult<T>> {
+  const url = inEnglish(rawUrl);
   const store = await openStore();
 
   if (store && !force) {
