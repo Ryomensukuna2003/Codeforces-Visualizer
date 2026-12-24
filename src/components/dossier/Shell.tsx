@@ -4,7 +4,7 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 import { useUsernameStore } from "@/components/Providers/contextProvider";
 import { useStore } from "@/components/Providers/fetchAPI";
-import { DossierSidebar } from "./Sidebar";
+import { DossierSidebar, HANDLE_ROUTES } from "./Sidebar";
 
 /**
  * App shell: the sidebar plus the main column, wrapped around every route.
@@ -35,7 +35,7 @@ export function DossierShell({ children }: { children: React.ReactNode }) {
 
   const pathname = usePathname();
   React.useEffect(() => {
-    if (!username || pathname.startsWith("/u/")) return;
+    if (!username || !HANDLE_ROUTES.includes(pathname)) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("handle") === username) return;
     url.searchParams.set("handle", username);
