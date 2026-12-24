@@ -23,8 +23,6 @@ type UsernameState = {
   setMyHandle: (handle: string) => void;
   handleDialogMode: HandleDialogMode;
   openHandleDialog: (mode: HandleDialogMode) => void;
-  Attempted: string[];
-  setAttempted: (Attempted: string[]) => void;
   UsernamePopupisopen: boolean;
   setUsernamePopupisopen: (isOpen: boolean) => void;
 };
@@ -69,8 +67,7 @@ function countClaim() {
 
 /**
  * `myHandle` and `unconfirmed` are persisted and synced across tabs. Only the
- * viewed handle is independent per tab. `Attempted` is derived from the
- * submission history on every load, and persisting `UsernamePopupisopen` would
+ * viewed handle is independent per tab. Persisting `UsernamePopupisopen` would
  * reopen the dialog on every visit.
  */
 export const useUsernameStore = create<UsernameState>()(
@@ -92,8 +89,6 @@ export const useUsernameStore = create<UsernameState>()(
         },
         handleDialogMode: "view",
         openHandleDialog: (mode) => set({ handleDialogMode: mode, UsernamePopupisopen: true }),
-        Attempted: [],
-        setAttempted: (Attempted: string[]) => set({ Attempted }),
         // Closed by default: `/` shows the landing page when there is no
         // handle, and opened over it this dialog would restore the wall the
         // landing page exists to remove.

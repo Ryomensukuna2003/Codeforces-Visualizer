@@ -109,14 +109,8 @@ export default function ProblemsPage() {
     };
   }, [reloadKey]);
 
-  // Only this handle's own submission history: the overview's `Attempted` list
-  // is not cleared on a handle switch, so falling back to it showed the
-  // previous handle's solves.
   const submissionsFailed = !!partError?.status && !allSubmissionsData;
-  const solved = useMemo(
-    () => (submissionsFailed ? new Set<string>() : solvedKeys(allSubmissionsData)),
-    [allSubmissionsData, submissionsFailed]
-  );
+  const solved = useMemo(() => solvedKeys(allSubmissionsData), [allSubmissionsData]);
 
   /** Weakest tags first — drives the pre-selected chip and the FOR YOU badges. */
   const weak = useMemo(() => weakTags(allSubmissionsData), [allSubmissionsData]);

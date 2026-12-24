@@ -103,7 +103,7 @@ const TD_CLASS = "px-2 py-3 text-right font-mono text-meta tabular-nums first:pl
 
 export default function ProgressPage() {
   const { username, myHandle } = useUsernameStore() as unknown as { username: string; myHandle: string };
-  const mine = Boolean(myHandle) && sameHandle(username, myHandle);
+  const mine = sameHandle(username, myHandle);
   const { setUsernamePopupisopen } = useUsernameStore() as unknown as {
     setUsernamePopupisopen: (isOpen: boolean) => void;
   };

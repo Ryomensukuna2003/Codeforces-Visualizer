@@ -153,9 +153,3 @@ export interface SubmissionsType {
 }
 
 
-export interface UsernameContextType {
-  username: string;
-  setUsername: React.Dispatch<React.SetStateAction<string>>;
-  Attempted:string[];
-  setAttempted: React.Dispatch<React.SetStateAction<string[]>>;
-}

@@ -325,9 +325,8 @@ export function weakTags(allSubmissionsData: any, minAttempts = 4): TagRate[] {
 /**
  * Solved-problem keys (`name|rating`) straight from the submission history.
  *
- * The sub-pages are the point of this redesign, so they must not depend on the
- * overview having been visited first — `useUsernameStore().Attempted` is only
- * populated as a side effect of parsing on `/`.
+ * Each page reads it from its own store data, so none depends on the overview
+ * having been visited first.
  */
 export function solvedKeys(allSubmissionsData: any): Set<string> {
   const out = new Set<string>();

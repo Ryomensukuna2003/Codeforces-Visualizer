@@ -653,7 +653,7 @@ export function DataFailed({
   // A mistyped own handle must be corrected as the own handle, or every later
   // visit reopens the broken one.
   const changeHandle =
-    myHandle && sameHandle(handle, myHandle) ? () => openHandleDialog("mine") : onChangeHandle;
+    sameHandle(handle, myHandle) ? () => openHandleDialog("mine") : onChangeHandle;
   return (
     <div role="alert" className="border-b border-hair px-5 py-10 text-left text-body text-muted-foreground">
       <p className="max-w-[62ch] break-words">

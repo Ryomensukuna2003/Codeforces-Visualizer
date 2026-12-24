@@ -47,11 +47,10 @@ const SUBMISSION_METRICS = ["Accuracy", "Range", "Power", "Speed"];
 const RATING_METRICS = ["Durability", "Potential"];
 
 export function CodeforcesVisualizerComponent() {
-  const { username, myHandle, setAttempted, UsernamePopupisopen, setUsernamePopupisopen } =
+  const { username, myHandle, UsernamePopupisopen, setUsernamePopupisopen } =
     useUsernameStore() as unknown as {
       username: string;
       myHandle: string;
-      setAttempted: (attempted: string[]) => void;
       UsernamePopupisopen: boolean;
       setUsernamePopupisopen: (isOpen: boolean) => void;
     };
@@ -189,7 +188,6 @@ export function CodeforcesVisualizerComponent() {
         processBarGraphData(ratingFreq, setaverageAcceptedProblemRating);
 
         setTotalSolved(uniqueProblems.size);
-        setAttempted(Array.from(uniqueProblems));
         setBarGraphData(ratingFreq);
         setquestions(allSubmissionsData.result.length);
         setParsedSubs(allSubmissionsData);

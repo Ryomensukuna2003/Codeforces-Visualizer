@@ -69,27 +69,30 @@ export const useStore = create(
       // A part stays marked failed until its retry lands, so pages keep showing
       // the failure (with "Trying again…") rather than an empty state.
       set({ retrying: true });
-      const pending: PartError = { ...state.partError };
-      let anyLoaded = false;
       try {
         await Promise.all(
           failed.map(async (key) => {
             try {
               const result = await partRequest(key, username, true);
               if (!current()) return;
-              anyLoaded = true;
-              delete pending[key];
-              set({ [PART_DATA[key]]: result.data, partError: { ...pending } });
+              // Read the failures afresh: the load that is still running may
+              // have recorded another one since this retry started.
+              const remaining: PartError = { ...get().partError };
+              delete remaining[key];
+              set({ [PART_DATA[key]]: result.data, partError: remaining });
             } catch (error) {
               console.error(`Failed to fetch ${key}:`, error);
             }
           })
         );
       } finally {
-        retryInFlight = false;
-        set({ retrying: false });
+        // A new load has already reset these for its own handle.
+        if (current()) {
+          retryInFlight = false;
+          set({ retrying: false });
+        }
       }
-      if (current() && anyLoaded && !Object.keys(pending).length) set({ fetchedAt: Date.now() });
+      if (current() && !Object.keys(get().partError).length) set({ fetchedAt: Date.now() });
     },
     /** A retry of failed parts is running. */
     retrying: false,
@@ -109,8 +112,6 @@ export const useStore = create(
     allRating: null,
     contestData: null,
     fetchedAt: null,
-    /** True when the visible data came from cache rather than the network. */
-    fromCache: false,
     isLoading: false,
 
     /**
@@ -125,15 +126,17 @@ export const useStore = create(
       // A different handle must not show the previous one's numbers while its
       // own data arrives piece by piece.
       const parts: PartError = {};
+      // A retry still running belongs to the load this one replaces.
+      retryInFlight = false;
       set({
         isLoading: true,
         partError: {},
+        retrying: false,
         ...(switching && {
           userInfoData: null,
           allSubmissionsData: null,
           allRating: null,
           fetchedAt: null,
-          fromCache: false,
         }),
       });
       try {
@@ -187,7 +190,9 @@ export const useStore = create(
         const stamp = asOf([info, subs, history]);
         set({
           // Drives the dossier masthead's "updated N min ago" eyebrow.
-          ...(!Object.keys(parts).length && { fetchedAt: stamp ?? Date.now(), fromCache: stamp !== null }),
+          // The contest list is shared and kept from before, so only the
+          // handle's own parts decide whether this load is complete.
+          ...(!parts.rating && !parts.status && { fetchedAt: stamp ?? Date.now() }),
           isLoading: false,
         });
         // The denominator for `fetch:invalid-handle` and `fetch:unreachable`.
