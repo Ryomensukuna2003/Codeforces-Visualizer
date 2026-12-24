@@ -349,6 +349,9 @@ export default function ComparePage() {
   const totalPages = Math.max(1, Math.ceil(inReach.length / PER_PAGE));
   const visible = inReach.slice((page - 1) * PER_PAGE, page * PER_PAGE);
 
+  const loaded = Boolean(profiles.you && profiles.rival);
+  const mine = sameHandle(loaded ? profiles.you.handle : user1.trim(), myHandle);
+
   const verdict = useMemo(() => {
     if (!profiles.you || !profiles.rival) return null;
     return buildH2HVerdict({
@@ -360,11 +363,9 @@ export default function ComparePage() {
       reachCount: inReach.length,
       reachFrom: from,
       reachTo: to,
+      neutral: !mine,
     });
-  }, [profiles, record, inReach.length, from, to]);
-
-  const loaded = Boolean(profiles.you && profiles.rival);
-  const mine = sameHandle(loaded ? profiles.you.handle : user1.trim(), myHandle);
+  }, [profiles, record, inReach.length, from, to, mine]);
   const nameA = <Who handle={profiles.you?.handle ?? ""} />;
   const nameB = <Who handle={profiles.rival?.handle ?? ""} />;
   const practiceTitle = mine
@@ -684,7 +685,9 @@ export default function ComparePage() {
               <THead>
                 <TH first>Problem</TH>
                 <TH className="w-[56px]">Rating</TH>
-                <TH className="hidden w-[110px] sm:flex">They solved</TH>
+                <TH className="hidden w-[110px] sm:flex">
+                  {mine ? "They solved" : <>{nameB} solved</>}
+                </TH>
               </THead>
               {visible.map((p) => (
                 <Row key={p.key}>
