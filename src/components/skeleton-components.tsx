@@ -1,4 +1,5 @@
 import { Skeleton } from "./ui/skeleton";
+import { StatStrip } from "./dossier/primitives";
 
 /**
  * Loading state for the dossier overview — the same rules, strips and captions
@@ -32,17 +33,13 @@ const SinceStripSkeleton = () => (
       <Bar className="h-3 w-24 justify-self-end sm:order-3" />
       <Bar className="col-span-2 h-3 w-48 sm:order-2 sm:col-span-1" />
     </div>
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
-          <Bar className="mb-2.5 h-[11px] w-16" />
-          <StatValuePlaceholder />
-          <div className="mt-2 text-label">
-            <NotePlaceholder />
-          </div>
-        </div>
-      ))}
-    </div>
+    <StatStrip
+      items={["Rating", "New solves", "Hardest", "This week"].map((label) => ({
+        label,
+        value: <StatValuePlaceholder />,
+        note: <NotePlaceholder />,
+      }))}
+    />
   </div>
 );
 
@@ -97,14 +94,12 @@ const SkeletonFragment = ({ verdict }: { verdict?: React.ReactNode }) => (
     <SinceStripSkeleton />
 
     {/* Stat strip */}
-    <div className="flex flex-wrap items-stretch border-b border-rule">
-      {Array.from({ length: 5 }, (_, i) => (
-        <div key={i} className="min-w-[150px] flex-1 px-5 py-4">
-          <Bar className="mb-2.5 h-[11px] w-20" />
-          <StatValuePlaceholder />
-        </div>
-      ))}
-    </div>
+    <StatStrip
+      items={["Solved, all time", "Submissions", "AC rate", "Best rank", "Avg change"].map((label) => ({
+        label,
+        value: <StatValuePlaceholder />,
+      }))}
+    />
 
     {/* Rating curve + stand meters */}
     <div className="flex flex-col border-b border-rule xl:flex-row">

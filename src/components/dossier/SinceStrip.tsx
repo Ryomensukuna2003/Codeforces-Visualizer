@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { StatStrip, type Stat } from "./primitives";
 import { useVisitBaseline } from "./useVisitBaseline";
-import { NotePlaceholder, StatValuePlaceholder, SINCE_CAPTION } from "../skeleton-components";
+import { Bar, NotePlaceholder, StatValuePlaceholder, SINCE_CAPTION } from "../skeleton-components";
 import { aboveNote, firstSolves, weekCounts, windowStart, windowStats, type ProgressRating, type ProgressSubmission } from "@/lib/progress";
 import { group, longDate, shortDate, signed } from "@/lib/dossier";
 import { reachFloor } from "@/lib/utils";
@@ -44,6 +44,7 @@ export function SinceStrip({
   subs,
   ratings,
   nowMs,
+  failed = false,
 }: {
   handle: string;
   /** The profile's rating; 0 when unrated. Sets the "above" pivot. */
@@ -53,6 +54,8 @@ export function SinceStrip({
   /** Null until the rating history has been read. */
   ratings: ProgressRating[] | null;
   nowMs: number | null;
+  /** The submission list did not load; its cells show a dash instead of a placeholder. */
+  failed?: boolean;
 }) {
   const baseline = useVisitBaseline(handle);
   const nowSec = Math.floor((nowMs ?? Date.now()) / 1000);
@@ -92,6 +95,7 @@ export function SinceStrip({
     aside = `Nothing new since ${dateOf(baseSec)}.`;
   }
 
+  const captionPending = !subs && !failed;
   const cells: Stat[] = [];
   if (!ratings) {
     cells.push({ label: "Rating", value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
@@ -110,7 +114,11 @@ export function SinceStrip({
 
   if (!subs || !week) {
     for (const label of ["New solves", "Hardest", "This week"]) {
-      cells.push({ label, value: <StatValuePlaceholder />, note: <NotePlaceholder /> });
+      cells.push(
+        failed
+          ? { label, value: "—", note: note("did not load") }
+          : { label, value: <StatValuePlaceholder />, note: <NotePlaceholder /> }
+      );
     }
   } else {
     cells.push({
@@ -139,7 +147,11 @@ export function SinceStrip({
   return (
     <section aria-label={since ? "Changes since your last visit" : "Changes in the last 30 days"}>
       <div className={SINCE_CAPTION}>
-        <span className="text-meta font-medium text-muted-foreground">{title}</span>
+        {captionPending ? (
+          <Bar className="h-3 w-32" />
+        ) : (
+          <span className="text-meta font-medium text-muted-foreground">{title}</span>
+        )}
         <Link
           href="/progress"
           className="justify-self-end text-meta text-muted-foreground underline underline-offset-2 hover:text-foreground max-md:-my-2.5 max-md:inline-flex max-md:min-h-[44px] max-md:items-center sm:order-3"
@@ -147,7 +159,7 @@ export function SinceStrip({
           Progress by month
         </Link>
         <span className="col-span-2 min-w-0 truncate text-meta text-faint sm:order-2 sm:col-span-1 sm:flex-1">
-          {aside}
+          {captionPending ? <Bar className="h-3 w-48" /> : aside}
         </span>
       </div>
       <StatStrip items={cells} />
